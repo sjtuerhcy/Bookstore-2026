@@ -1,1 +1,6 @@
-requirements.md
+code
+code.exe
+*.dat
+*.idx
+build/
+testcases/
