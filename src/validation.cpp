@@ -57,11 +57,11 @@ bool isISBN(const std::string &text) {
 }
 
 bool isBookName(const std::string &text) {
-    if (text.size() == 0 || text.size() > 60) {
+    if (text.empty() || text.size() > 60) {
         return false;
     }
-    for (int i = 0; i < text.size(); i++) {
-        if (text[i] < 32 || text[i] > 126 || text[i] == '"') {
+    for (unsigned char c : text) {
+        if (c < 33 || c > 126 || c == '"') {
             return false;
         }
     }
@@ -73,26 +73,29 @@ bool isAuthor(const std::string &text) {
 }
 
 bool isKeyword(const std::string &text, std::vector<std::string> &keywords) {
+    keywords.clear();
     if (!isBookName(text)) {
         return false;
     }
     std::string cur;
-    for (int i = 0; i < text.size(); i++) {
-        if (text[i] == '|') {
+    for (char c : text) {
+        if (c == '|') {
+            if (cur.empty()) {
+                return false;
+            }
             keywords.push_back(cur);
             cur.clear();
+        } else {
+            cur += c;
         }
-        else {
-            cur += text[i];
-        }
+    }
+    if (cur.empty()) {
+        return false;
     }
     keywords.push_back(cur);
     for (int i = 0; i < keywords.size(); i++) {
-        if (keywords[i].empty()) {
-            return false;
-        }
         for (int j = 0; j < i; j++) {
-            if (keywords[j] == keywords[i]) {
+            if (keywords[i] == keywords[j]) {
                 return false;
             }
         }
