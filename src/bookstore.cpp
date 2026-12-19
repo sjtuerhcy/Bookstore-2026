@@ -39,6 +39,7 @@ bool Bookstore::execute(const std::string &line) {
             return false;
         }
         running_ = false;
+        return true;
     }
     if (command == "su") {
         return commandSu(tokens);
@@ -107,6 +108,7 @@ bool Bookstore::commandSu(const std::vector<std::string> &tokens) {
     session.userID = tokens[1];
     session.privilege = account.privilege;
     sessions_.push_back(session);
+    addLog("su " + tokens[1]);
     return true;
 }
 
@@ -131,11 +133,12 @@ bool Bookstore::commandRegister(const std::vector<std::string> &tokens) {
     if (!accounts_.create(tokens[1], tokens[2], tokens[3], 1)) {
         return false;
     }
+    addLog("register " + tokens[1]);
     return true;
 }
 
 bool Bookstore::commandPasswd(const std::vector<std::string> &tokens) {
-    if (tokens.size() != 3 || tokens.size() != 4) {
+    if (tokens.size() != 3 && tokens.size() != 4) {
         return false;
     }
     if (!isUserID(tokens[1]) || !isPassword(tokens[2]) || currentPrivilege() < 1) {
@@ -158,6 +161,7 @@ bool Bookstore::commandPasswd(const std::vector<std::string> &tokens) {
             return false;
         }
     }
+    addLog("passwd " + tokens[1]);
     return true;
 }
 
@@ -174,6 +178,7 @@ bool Bookstore::commandUseradd(const std::vector<std::string> &tokens) {
     if (!accounts_.create(tokens[1], tokens[2], tokens[4], tokens[3][0] - '0')) {
         return false;
     }
+    addLog("useradd " + tokens[1] + " privilege " + tokens[3]);
     return true;
 }
 
@@ -193,6 +198,7 @@ bool Bookstore::commandDelete(const std::vector<std::string> &tokens) {
     if (!accounts_.remove(tokens[1])) {
         return false;
     }
+    addLog("delete " + tokens[1]);
     return true;
 }
 
@@ -236,11 +242,12 @@ bool Bookstore::commandBuy(const std::vector<std::string> &tokens) {
         return false;
     }
     long long total = 0;
-    if (books_.buy(tokens[1], quantity, total)) {
+    if (!books_.buy(tokens[1], quantity, total)) {
         return false;
     }
     finances_.addSale(tokens[1], quantity, total);
     std::cout << moneyText(total) << '\n';
+    addLog("buy " + tokens[1] + " " + std::to_string(quantity));
     return true;
 }
 
@@ -254,7 +261,7 @@ bool Bookstore::commandSelect(const std::vector<std::string> &tokens) {
     if (!isISBN(tokens[1])) {
         return false;
     }
-    if (books_.selectBook(tokens[1])) {
+    if (!books_.selectBook(tokens[1])) {
         return false;
     }
     if (sessions_.empty()) {
@@ -265,6 +272,7 @@ bool Bookstore::commandSelect(const std::vector<std::string> &tokens) {
         return false;
     }
     session->selectedISBN = tokens[1];
+    addLog("select " + tokens[1]);
     return true;
 }
 
@@ -309,6 +317,7 @@ bool Bookstore::commandModify(const std::vector<std::string> &tokens) {
             login.selectedISBN = newISBN;
         }
     }
+    addLog("modify " + newISBN);
     return true;
 }
 
@@ -335,6 +344,7 @@ bool Bookstore::commandImport(const std::vector<std::string> &tokens) {
         return false;
     }
     finances_.addImport(session->selectedISBN, quantity, totalCost);
+    addLog("import " + tokens[1]);
     return true;
 }
 
@@ -353,4 +363,27 @@ bool Bookstore::commandFinance(const std::vector<std::string> &tokens) {
         return false;
     }
     return finances_.show(count);
+}
+
+bool Bookstore::commandReport(const std::vector<std::string> &tokens) {
+    if (currentPrivilege() != 7 || tokens.size() != 2) {
+        return false;
+    }
+    if (tokens[1] == "finance") {
+        finances_.report();
+        return true;
+    }
+    if (tokens[1] == "employee") {
+        logs_.reportEmployee();
+        return true;
+    }
+    return false;
+}
+
+bool Bookstore::commandLog(const std::vector<std::string> &tokens) {
+    if (currentPrivilege() != 7 || tokens.size() != 1) {
+        return false;
+    }
+    logs_.show();
+    return true;
 }

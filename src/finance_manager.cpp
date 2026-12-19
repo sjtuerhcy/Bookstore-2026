@@ -49,3 +49,31 @@ bool FinanceManager::show(long long count) {
     std::cout << "+ " << moneyText(income) << " - " << moneyText(expense) << '\n';
     return true;
 }
+
+void FinanceManager::report() {
+    const long long records = finances_.count();
+    long long saleCount = 0;
+    long long importCount = 0;
+    long long saleQuantity = 0;
+    long long importQuantity = 0;
+    long long income = 0;
+    long long expense = 0;
+    for (long long id = 0; id < records; id++) {
+        const FinanceRecord record = finances_.read(id);
+        if (record.type == 0) {
+            saleCount++;
+            saleQuantity += record.quantity;
+            income += record.total;
+        }
+        else {
+            importCount++;
+            importQuantity += record.quantity;
+            expense += record.total;
+        }
+    }
+    std::cout << "交易笔数: " << records << '\n';
+    std::cout << "售出笔数: " << saleCount << " 售出册数: " << saleQuantity << '\n';
+    std::cout << "进货笔数: " << importCount << " 进货册数: " << importQuantity << '\n';
+    std::cout << "总收入: " << moneyText(income) << '\n';
+    std::cout << "总支出: " << moneyText(expense) << '\n';
+}

@@ -22,7 +22,7 @@ bool AccountManager::create(const std::string &userID, const std::string &passwo
                             const std::string &username, int privilege) {
     long long id = -1;
     AccountRecord record0;
-    if (find(userID, id, record0) == false) {
+    if (find(userID, id, record0)) {
         return false;
     }
     AccountRecord record;

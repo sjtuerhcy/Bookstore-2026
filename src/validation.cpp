@@ -61,7 +61,7 @@ bool isBookName(const std::string &text) {
         return false;
     }
     for (int i = 0; i < text.size(); i++) {
-        if (text[i] < 33 || text[i] > 126 || text[i] == '"') {
+        if (text[i] < 32 || text[i] > 126 || text[i] == '"') {
             return false;
         }
     }

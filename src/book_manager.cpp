@@ -30,7 +30,7 @@ bool BookManager::selectBook(const std::string &isbn) {
         return true;
     }
     //没有就建
-    BookRecord record;
+    BookRecord record{};
     setText(record.isbn, isbn);
     id = books_.append(record);
     isbnIndex_.insert(isbn, id);

@@ -15,7 +15,7 @@ DiskIndex::DiskIndex(const std::string &fileName) {
         buildDirectory();
         return;
     }
-    writeHeader();
+    readHeader();
     buildDirectory();
 }
 
@@ -51,7 +51,7 @@ long long DiskIndex::appendBlock(const Block &block) {
 void DiskIndex::buildDirectory() {
     directory_.clear();
     long long blockNo = header_.head;
-    while (blockNo > 0) {
+    while (blockNo >= 0) {
         Block block = readBlock(blockNo);
         if (block.count > 0) {
             Entry entry;
@@ -203,6 +203,11 @@ void DiskIndex::splitBlock(long long blockNo, Block &block, const Key &key, long
         right.values[i] = tempValues[leftCount + i];
     }
     long long newBlockNo = appendBlock(right);
+    block.count = leftCount;
+    for (int i = 0; i < leftCount; i++) {
+        block.keys[i] = tempKeys[i];
+        block.values[i] = tempValues[i];
+    }
     block.next = newBlockNo;
     writeBlock(blockNo, block);
     writeHeader();
