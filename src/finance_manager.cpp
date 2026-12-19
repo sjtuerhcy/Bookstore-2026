@@ -5,7 +5,7 @@
 
 FinanceManager::FinanceManager() : finances_("finances.dat") {}
 
-void FinanceManager::addSale(const std::string &isbn, long long quantity, __int128 total) {
+void FinanceManager::addSale(const std::string &isbn, long long quantity, long long total) {
     FinanceRecord record;
     record.type = 0;
     setText(record.isbn, isbn);
@@ -35,8 +35,8 @@ bool FinanceManager::show(long long count) {
     if (count < 0) {
         count = records;
     }
-    __int128 income = 0;
-    __int128 expense = 0;
+    long long income = 0;
+    long long expense = 0;
     for (long long id = records - count; id < records; id++) {
         FinanceRecord record = finances_.read(id);
         if (record.type == 0) {
@@ -56,8 +56,8 @@ void FinanceManager::report() {
     long long importCount = 0;
     long long saleQuantity = 0;
     long long importQuantity = 0;
-    __int128 income = 0;
-    __int128 expense = 0;
+    long long income = 0;
+    long long expense = 0;
     for (long long id = 0; id < records; id++) {
         const FinanceRecord record = finances_.read(id);
         if (record.type == 0) {
