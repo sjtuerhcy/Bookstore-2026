@@ -82,7 +82,7 @@ void BookManager::showByField(const BookField &field) {
     }
 }
 
-bool BookManager::buy(const std::string &isbn, long long quantity, long long &total) {
+bool BookManager::buy(const std::string &isbn, long long quantity, __int128 &total) {
     if (quantity <= 0) {
         return false;
     }
@@ -91,7 +91,7 @@ bool BookManager::buy(const std::string &isbn, long long quantity, long long &to
     if (!find(isbn, id, book) || book.quantity < quantity) {
         return false;
     }
-    total = book.price * quantity;
+    total = static_cast<__int128>(book.price) * quantity;
     book.quantity -= quantity;
     books_.write(id, book);
     return true;

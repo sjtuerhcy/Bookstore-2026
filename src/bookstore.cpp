@@ -241,7 +241,7 @@ bool Bookstore::commandBuy(const std::vector<std::string> &tokens) {
     if (!isISBN(tokens[1]) || !isQuantity(tokens[2], quantity) || quantity <= 0) {
         return false;
     }
-    long long total = 0;
+    __int128 total = 0;
     if (!books_.buy(tokens[1], quantity, total)) {
         return false;
     }

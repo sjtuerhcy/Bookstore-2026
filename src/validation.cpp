@@ -194,10 +194,18 @@ std::vector<std::string> splitCommand(const std::string &line) {
     return tokens;
 }
 
-std::string moneyText(const long long &cents) {
-    long long intergerPart = cents / 100;
-    int fraction = cents % 100;
-    std::string text = std::to_string(intergerPart);
+std::string moneyText(__int128 cents) {
+    __int128 integerPart = cents / 100;
+    int fraction = static_cast<int>(cents % 100);
+    std::string digits;
+    do {
+        digits += static_cast<char>('0' + integerPart % 10);
+        integerPart /= 10;
+    } while (integerPart > 0);
+    std::string text;
+    for (int i = digits.size() - 1; i >= 0; i--) {
+        text += digits[i];
+    }
     text += '.';
     text += static_cast<char>('0' + fraction / 10);
     text += static_cast<char>('0' + fraction % 10);

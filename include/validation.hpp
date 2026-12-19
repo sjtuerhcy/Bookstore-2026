@@ -16,5 +16,5 @@ bool isPrice(const std::string &text, long long &cents);
 bool isTotalCost(const std::string &text, long long &cents);
 bool isCount(const std::string &text, long long &count);
 std::vector<std::string> splitCommand(const std::string &line);
-std::string moneyText(const long long &cents);
+std::string moneyText(__int128 cents);
 void setText(char *destination, const std::string &text);

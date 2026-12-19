@@ -27,7 +27,7 @@ public:
     bool selectBook(const std::string &isbn);
     void showAll();
     void showByField(const BookField &field);
-    bool buy(const std::string &isbn, long long quantity, long long &total);
+    bool buy(const std::string &isbn, long long quantity, __int128 &total);
     bool modify(const std::string &selectedISBN, const std::vector<BookField> &fields, std::string &newISBN);
     bool importBook(const std::string &selectedISBN, long long quantity);
     BookField parseFieldToken(const std::string &token, bool allowPrice);
