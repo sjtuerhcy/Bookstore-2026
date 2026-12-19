@@ -30,7 +30,7 @@ public:
     }
     long long count() {
         file_.seekg(0, std::ios::end);
-        return file_.tellg / sizeof(Record);
+        return file_.tellg() / sizeof(Record);
     }
 private:
     std::fstream file_;
