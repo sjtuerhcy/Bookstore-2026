@@ -159,7 +159,7 @@ bool DiskIndex::insert(const std::string &key, long long value) {
     }
     if (block.count == BLOCK_SIZE) {
         splitBlock(blockNo, block, target, value);
-        return;
+        return true;
     }
     for (int i = block.count; i > pos; i--) {
         block.keys[i] = block.keys[i - 1];

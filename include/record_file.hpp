@@ -28,7 +28,10 @@ public:
         file_.seekp(id * sizeof(Record));
         file_.write(reinterpret_cast<const char *>(&record), sizeof(Record));
     }
-
+    long long count() {
+        file_.seekg(0, std::ios::end);
+        return file_.tellg / sizeof(Record);
+    }
 private:
     std::fstream file_;
 };
