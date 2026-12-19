@@ -38,7 +38,7 @@ bool isPrivilege(const std::string &text) {
     if (text.size() != 1) {
         return false;
     }
-    if (text[0] == '0' || text[0] == '1' || text[0] == '3' || text[0] == '7') {
+    if (text[0] == '1' || text[0] == '3' || text[0] == '7') {
         return true;
     }
     return false;
@@ -122,16 +122,17 @@ bool isQuantity(const std::string &text, long long &quantity) {
 
 bool isPrice(const std::string &text, long long &cents) {
     cents = 0;
-    if (text.size() == 0 || text.size() > 13 || text[0] == '.') {
+    if (text.size() == 0 || text.size() > 13) {
         return false;
     }
     long long integerPart = 0;
     long long fractionPart = 0;
     int fractionDigits = 0;
+    int totalDigits = 0;
     bool dot = false;
     for (int i = 0; i < text.size(); i++) {
         if (text[i] == '.') {
-            if (dot || i + 3 < text.size() || i + 1 == text.size()) {
+            if (dot) {
                 return false;
             }
             dot = true;
@@ -140,13 +141,19 @@ bool isPrice(const std::string &text, long long &cents) {
         if (text[i] < '0' || text[i] > '9') {
             return false;
         }
+        totalDigits++;
         if (!dot) {
             integerPart = integerPart * 10 + (text[i] - '0');
         }
         else {
             fractionDigits++;
-            fractionPart = fractionPart * 10 + (text[i] - '0');
+            if (fractionDigits <= 3) {
+                fractionPart = fractionPart * 10 + (text[i] - '0');
+            }
         }
+    }
+    if (totalDigits == 0) {
+        return false;
     }
     cents = integerPart * 100;
     if (fractionDigits == 1) {
@@ -154,6 +161,12 @@ bool isPrice(const std::string &text, long long &cents) {
     }
     else if (fractionDigits == 2) {
         cents += fractionPart;
+    }
+    else if (fractionDigits >= 3) {
+        cents += fractionPart / 10;
+        if (fractionPart % 10 >= 5) {
+            cents++;
+        }
     }
     return true;
 }
@@ -180,7 +193,12 @@ std::vector<std::string> splitCommand(const std::string &line) {
         }
         cur += c;
         if (c == '"') {
-            quoted = !quoted;
+            if (quoted) {
+                quoted = false;
+            }
+            else if (cur == "-name=\"" || cur == "-author=\"" || cur == "-keyword=\"") {
+                quoted = true;
+            }
         }
     }
     if (!cur.empty()) {
