@@ -1,11 +1,5 @@
 #include"account_manager.hpp"
-
-#include<cstring>
-
-void setText(char *destination, const std::string &text) {
-    std::memcpy(destination, text.data(), text.size());
-    destination[text.size()] = '\0';
-}
+#include"validation.hpp"
 
 AccountManager::AccountManager() : accounts_("accounts.dat"), accountIndex_("account.idx") {
     create("root", "sjtu", "root", 7);

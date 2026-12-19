@@ -1,5 +1,7 @@
 #include"validation.hpp"
 
+#include<cstring>
+
 bool isUserID(const std::string &text) {
     if (text.size() == 0 || text.size() > 30) {
         return false;
@@ -118,40 +120,46 @@ bool isQuantity(const std::string &text, long long &quantity) {
     return true;
 }
 
-bool isPrice(const std::string &text, double &price) {
-    price = 0;
+bool isPrice(const std::string &text, long long &cents) {
+    cents = 0;
     if (text.size() == 0 || text.size() > 13 || text[0] == '.') {
         return false;
     }
-    bool flag = false;
-    int pos = 0;
+    long long integerPart = 0;
+    long long fractionPart = 0;
+    int fractionDigits = 0;
+    bool dot = false;
     for (int i = 0; i < text.size(); i++) {
         if (text[i] == '.') {
-            pos = i;
-            if (flag || i + 3 < text.size() || i + 1 == text.size()) {
+            if (dot || i + 3 < text.size() || i + 1 == text.size()) {
                 return false;
             }
-            else {
-                flag = true;
-            }
+            dot = true;
             continue;
         }
         if (text[i] < '0' || text[i] > '9') {
             return false;
         }
-        if (!flag) {
-            price *= 10;
-            price += text[i] - '0';
+        if (!dot) {
+            integerPart = integerPart * 10 + (text[i] - '0');
         }
         else {
-            price += ((i - pos == 1) ? 0.1 : 0.01) * (text[i] - '0');
+            fractionDigits++;
+            fractionPart = fractionPart * 10 + (text[i] - '0');
         }
+    }
+    cents = integerPart * 100;
+    if (fractionDigits == 1) {
+        cents += fractionPart * 10;
+    }
+    else if (fractionDigits == 2) {
+        cents += fractionPart;
     }
     return true;
 }
 
-bool isTotalCost(const std::string &text, double &totalcost) {
-    return isPrice(text, totalcost);
+bool isTotalCost(const std::string &text, long long &cents) {
+    return isPrice(text, cents);
 }
 
 bool isCount(const std::string &text, long long &count) {
@@ -179,4 +187,19 @@ std::vector<std::string> splitCommand(const std::string &line) {
         tokens.push_back(cur);
     }
     return tokens;
+}
+
+std::string moneyText(const long long &cents) {
+    long long intergerPart = cents / 100;
+    int fraction = cents % 100;
+    std::string text = std::to_string(intergerPart);
+    text += '.';
+    text += static_cast<char>('0' + fraction / 10);
+    text += static_cast<char>('0' + fraction % 10);
+    return text;
+}
+
+void setText(char *destination, const std::string &text) {
+    std::memcpy(destination, text.data(), text.size());
+    destination[text.size()] = '\0';
 }

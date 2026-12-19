@@ -1,7 +1,5 @@
 #pragma once
 
-#include "book_manager.hpp"
-
 #include <string>
 #include <vector>
 
@@ -14,7 +12,9 @@ bool isBookName(const std::string &text);
 bool isAuthor(const std::string &text);
 bool isKeyword(const std::string &text, std::vector<std::string> &keywords);
 bool isQuantity(const std::string &text, long long &quantity);
-bool isPrice(const std::string &text, double &price);
-bool isTotalCost(const std::string &text, double &totalcost);
+bool isPrice(const std::string &text, long long &cents);
+bool isTotalCost(const std::string &text, long long &cents);
 bool isCount(const std::string &text, long long &count);
 std::vector<std::string> splitCommand(const std::string &line);
+std::string moneyText(const long long &cents);
+void setText(char *destination, const std::string &text);
