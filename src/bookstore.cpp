@@ -38,7 +38,7 @@ bool Bookstore::execute(const std::string &line) {
         if (tokens.size() != 1) {
             return false;
         }
-        return 0;
+        running_ = false;
     }
     if (command == "su") {
         return commandSu(tokens);

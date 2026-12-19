@@ -13,6 +13,9 @@ public:
     Bookstore() = default;
 
     bool execute(const std::string &line);
+    bool running() {
+        return running_;
+    }
 
 private:
     struct Session {
@@ -20,7 +23,7 @@ private:
         int privilege = 0;
         std::string selectedISBN;
     };
-
+    bool running_ = true;
     int currentPrivilege() const;
     std::string currentUser() const;
     Session *currentSession();
