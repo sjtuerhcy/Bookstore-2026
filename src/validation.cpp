@@ -38,7 +38,7 @@ bool isPrivilege(const std::string &text) {
     if (text.size() != 1) {
         return false;
     }
-    if (text[0] == 0 || text[0] == 1 || text[0] == 3 || text[0] == 7) {
+    if (text[0] == '0' || text[0] == '1' || text[0] == '3' || text[0] == '7') {
         return true;
     }
     return false;

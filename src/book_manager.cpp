@@ -196,3 +196,61 @@ bool BookManager::modify(const std::string &selectedISBN, const std::vector<Book
     newISBN = modified.isbn;
     return true;
 }
+
+const std::string isbnPrefix = "-ISBN=";
+const std::string namePrefix = "-name=";
+const std::string authorPrefix = "-author=";
+const std::string keywordPrefix = "-keyword=";
+const std::string pricePrefix = "-price=";
+
+bool BookManager::quotedValue(const std::string &token, const std::string &prefix, std::string &value) {
+    if (token.compare(0, prefix.size(), prefix) != 0) {
+        return false;
+    }
+    if (token.size() < prefix.size() + 2) {
+        return false;
+    }
+    if (token[prefix.size()] != '"' || token.back() != '"') {
+        return false;
+    }
+    value = token.substr(prefix.size() + 1, token.size() - prefix.size() - 2);
+    return true;
+}
+
+BookField BookManager::parseFieldToken(const std::string &token, bool allowPrice) {
+    BookField field;
+    if (token.compare(0, isbnPrefix.size(), isbnPrefix) == 0) {
+        field.value = token.substr(isbnPrefix.size());
+        if (isISBN(field.value)) {
+            field.type = BookFieldType::ISBN;
+        }
+        return field;
+    }
+    if (quotedValue(token, namePrefix, field.value)) {
+        if (isBookName(field.value)) {
+            field.type = BookFieldType::NAME;
+        }
+        return field;
+    }
+    if (quotedValue(token, authorPrefix, field.value)) {
+        if (isAuthor(field.value)) {
+            field.type = BookFieldType::AUTHOR;
+        }
+        return field;
+    }
+    if (quotedValue(token, keywordPrefix, field.value)) {
+        std::vector<std::string> keywords;
+        if (isKeyword(field.value, keywords)) {
+            field.type = BookFieldType::KEYWORD;
+        }
+        return field;
+    }
+    if (allowPrice && token.compare(0, pricePrefix.size(), pricePrefix) == 0) {
+        field.value = token.substr(pricePrefix.size());
+        long long cents = 0;
+        if (isPrice(field.value, cents)) {
+            field.type = BookFieldType::PRICE;
+        }
+    }
+    return field;
+}
