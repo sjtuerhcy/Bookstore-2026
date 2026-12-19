@@ -1,4 +1,8 @@
+code
+code.exe
 *.dat
 *.idx
 build/
 testcases/
+test_data/
+test_output/
