@@ -1,5 +1,7 @@
 #pragma once
 
+#include"lru_cache.hpp"
+
 #include <fstream>
 #include <string>
 #include <vector>
@@ -14,7 +16,6 @@ private:
     };
 
     struct Header {
-        char magic[8]{};
         long long head = -1;
         long long blockCount = 0;
     };
@@ -61,4 +62,5 @@ private:
     std::fstream file_;
     Header header_{};
     std::vector<Entry> directory_;
+    LRUCache<long long, Block> blockCache_{32};
 };

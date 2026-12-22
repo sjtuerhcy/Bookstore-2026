@@ -1,5 +1,7 @@
 #pragma once
 
+#include"lru_cache.hpp"
+
 #include <fstream>
 #include <string>
 
@@ -19,14 +21,20 @@ public:
         return id;
     }
     Record read(long long id) {
+        const Record* p = recordCache_.get(id);
+        if (p != nullptr) {
+            return *p;
+        }
         file_.seekg(id * sizeof(Record));
         Record record;
         file_.read(reinterpret_cast<char *>(&record), sizeof(Record));
+        recordCache_.put(id, record);
         return record;
     }
     void write(long long id, const Record &record) {
         file_.seekp(id * sizeof(Record));
         file_.write(reinterpret_cast<const char *>(&record), sizeof(Record));
+        recordCache_.updateIfPresent(id, record);
     }
     long long count() {
         file_.seekg(0, std::ios::end);
@@ -34,4 +42,5 @@ public:
     }
 private:
     std::fstream file_;
+    LRUCache<long long, Record> recordCache_{256};
 };

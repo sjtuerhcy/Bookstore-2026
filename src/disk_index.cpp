@@ -30,15 +30,21 @@ void DiskIndex::writeHeader() {
 }
 
 DiskIndex::Block DiskIndex::readBlock(long long blockNo) {
+    const Block* p = blockCache_.get(blockNo);
+    if (p != nullptr) {
+        return *p;
+    }
     Block block{};
     file_.seekg(sizeof(Header) + blockNo * sizeof(Block));
     file_.read(reinterpret_cast<char *>(&block), sizeof(Block));
+    blockCache_.put(blockNo, block);
     return block;
 }
 
 void DiskIndex::writeBlock(long long blockNo, const Block &block) {
     file_.seekp(sizeof(Header) + blockNo * sizeof(Block));
     file_.write(reinterpret_cast<const char *>(&block), sizeof(Block));
+    blockCache_.updateIfPresent(blockNo, block);
 }
 
 long long DiskIndex::appendBlock(const Block &block) {
