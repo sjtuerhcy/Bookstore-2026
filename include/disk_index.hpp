@@ -8,7 +8,7 @@
 
 class DiskIndex {
 private:
-    static constexpr int MAX_KEY_LENGTH = 81;
+    static constexpr int MAX_KEY_LENGTH = 261;
     static constexpr int BLOCK_SIZE = 128;
 
     struct Key {

@@ -1,0 +1,13 @@
+su root sjtu
+select 978-7-100-00001-1
+modify -name="活着" -author="余华" -keyword="小说|中国文学" -price=45.00
+import 3 60.00
+select 978-7-100-00002-2
+modify -name="深入理解计算机系统" -author="兰德尔·布莱恩特" -keyword="计算机|系统" -price=139.00
+import 2 100.00
+show -ISBN=978-7-100-00001-1
+show -name="活着"
+show -author="余华"
+show -keyword="小说"
+show
+show -name="查无此书"

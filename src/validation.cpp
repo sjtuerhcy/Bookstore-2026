@@ -1,5 +1,7 @@
 #include"validation.hpp"
 
+#include"chinese_validation.hpp"
+
 #include<cstring>
 
 bool isUserID(const std::string &text) {
@@ -57,15 +59,7 @@ bool isISBN(const std::string &text) {
 }
 
 bool isBookName(const std::string &text) {
-    if (text.empty() || text.size() > 60) {
-        return false;
-    }
-    for (unsigned char c : text) {
-        if (c < 33 || c > 126 || c == '"') {
-            return false;
-        }
-    }
-    return true;
+    return isBookText(text);
 }
 
 bool isAuthor(const std::string &text) {

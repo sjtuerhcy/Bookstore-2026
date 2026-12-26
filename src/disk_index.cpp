@@ -284,5 +284,5 @@ std::vector<long long> DiskIndex::collect(const std::string &lower, const std::s
 }
 
 std::vector<long long> DiskIndex::collectAll() {
-    return collect("", std::string(MAX_KEY_LENGTH, (char)127));
+    return collect("", std::string(MAX_KEY_LENGTH, (char)0xFF));
 }

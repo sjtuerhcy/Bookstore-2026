@@ -1,0 +1,17 @@
+su root sjtu
+select 978-7-300-00001-1
+modify -name="百年孤独" -author="加西亚·马尔克斯" -keyword="魔幻现实主义|小说" -price=55.00
+import 5 100.00
+select 978-7-300-00002-2
+modify -name="霍乱时期的爱情" -author="加西亚·马尔克斯" -keyword="爱情|小说" -price=59.00
+import 4 80.00
+select 978-7-300-00003-3
+modify -name="活着" -author="余华" -keyword="小说" -price=45.00
+import 10 200.00
+show -author="加西亚·马尔克斯"
+show -keyword="小说"
+buy 978-7-300-00003-3 2
+show -ISBN=978-7-300-00003-3
+modify -ISBN=978-7-300-00003-4
+show -ISBN=978-7-300-00003-4
+show -ISBN=978-7-300-00003-3

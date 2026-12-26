@@ -34,9 +34,9 @@ public:
 private:
     struct BookRecord {
         char isbn[21]{};
-        char name[61]{};
-        char author[61]{};
-        char keyword[61]{};
+        char name[241]{};
+        char author[241]{};
+        char keyword[241]{};
         long long quantity = 0;
         long long price = 0;
     };
