@@ -2,27 +2,27 @@
 
 bool decodeUtf8(const std::string &text, int &offset, int &codePoint) {
     unsigned char first = static_cast<unsigned char>(text[offset]);
-    if (first <= 0x7F) {
+    if (first <= 0x7F) { //0xxxxxxx
         codePoint = first;
         offset++;
         return true;
     }
     int length = 0;
     int minimum = 0;
-    if (first >= 0xC2 && first <= 0xDF) {
+    if (first >= 0xC2 && first <= 0xDF) { //110xxxxx 10xxxxxx
         length = 2;
         codePoint = first & 0x1F;
-        minimum = 0x80;
+        minimum = 0x80; //2 字节不该表示 U+007F 及以下
     }
-    else if (first >= 0xE0 && first <= 0xEF) {
+    else if (first >= 0xE0 && first <= 0xEF) { //1110xxxx 10xxxxxx 10xxxxxx
         length = 3;
         codePoint = first & 0x0F;
-        minimum = 0x800;
+        minimum = 0x800; //3 字节不该表示 U+07FF 及以下
     }
-    else if (first >= 0xF0 && first <= 0xF4) {
+    else if (first >= 0xF0 && first <= 0xF4) { //11110xxx 10xxxxxx 10xxxxxx 10xxxxxx
         length = 4;
         codePoint = first & 0x07;
-        minimum = 0x10000;
+        minimum = 0x10000; //4 字节不该表示 U+FFFF 及以下
     }
     else {
         return false;
@@ -30,12 +30,12 @@ bool decodeUtf8(const std::string &text, int &offset, int &codePoint) {
     if (offset + length > text.size()) {
         return false;
     }
-    for (int i = 1; i < length; i++) {
+    for (int i = 1; i < length; i++) { //接续字节
         unsigned char byte = static_cast<unsigned char>(text[offset + i]);
-        if ((byte & 0xC0) != 0x80) {
+        if ((byte & 0xC0) != 0x80) { //最高两位必须是10
             return false;
         }
-        codePoint = (codePoint << 6) | (byte & 0x3F);
+        codePoint = (codePoint << 6) | (byte & 0x3F); //把x拼起来
     }
     if (codePoint < minimum || codePoint > 0x10FFFF ||
         (codePoint >= 0xD800 && codePoint <= 0xDFFF)) {
