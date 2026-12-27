@@ -1,11 +1,9 @@
-
 #include "mainwindow.hpp"
 #include "bookstore_adapter.hpp"
 #include "dialogs/switch_user_dialog.hpp"
 #include "pages/book_page.hpp"
+#include "pages/operations_page.hpp"
 
-#include <QStringList>
-#include <QWidget>
 #include <QLabel>
 #include <QPushButton>
 #include <QVBoxLayout>
@@ -16,613 +14,229 @@
 #include <QMessageBox>
 #include <QCloseEvent>
 #include <QStatusBar>
+#include <QScrollArea>
 #include <QStyle>
-#include <QDateTime>
+#include <QStringList>
 
-MainWindow::MainWindow(
-    BookstoreAdapter &adapter,
-    const QString &userID,
-    QWidget *parent
-)
-    : QMainWindow(parent),
-      adapter_(adapter),
-      userID_(userID) {
-
-    setWindowTitle("Bookstore - 书店管理系统");
-    resize(1180, 760);
-    setMinimumSize(900, 600);
-
-    userID_ = QString::fromStdString(
-        adapter_.currentUser()
-    );
-
-    privilege_ = adapter_.currentPrivilege();
-
-    setupUi();
-
-    applyPermissions();
+namespace {
+const QStringList names={"系统首页","图书查询","图书购买","图书管理","库存管理","账户管理","财务统计","系统日志"};
+QLabel *label(const QString &text,const char *name=nullptr) {
+    auto *p=new QLabel(text);
+    p->setTextFormat(Qt::PlainText);
+    p->setWordWrap(true);
+    if(name) p->setObjectName(name);
+    return p;
 }
-
+}
+MainWindow::MainWindow(BookstoreAdapter &adapter,const QString &userID,QWidget *parent)
+    : QMainWindow(parent),adapter_(adapter),userID_(userID) {
+    setWindowTitle("Bookstore - 书店管理系统");
+    resize(1180,760);
+    setMinimumSize(850,570);
+    setupUi();
+    refreshSession();
+}
 void MainWindow::setupUi() {
-    auto *central = new QWidget(this);
+    auto *central=new QWidget;
     central->setObjectName("mainCentral");
+    auto *root=new QHBoxLayout(central);
+    root->setContentsMargins(0,0,0,0);
+    root->setSpacing(0);
 
-    auto *rootLayout = new QHBoxLayout(central);
-    rootLayout->setContentsMargins(0, 0, 0, 0);
-    rootLayout->setSpacing(0);
-
-    // ========================
-    // 左侧导航栏
-    // ========================
-
-    auto *sidebar = new QWidget;
+    auto *sidebar=new QWidget;
     sidebar->setObjectName("sidebar");
-    sidebar->setFixedWidth(220);
-
-    auto *sidebarLayout = new QVBoxLayout(sidebar);
-
-    sidebarLayout->setContentsMargins(16, 28, 16, 20);
-    sidebarLayout->setSpacing(8);
-
-    auto *brand = new QLabel("Bookstore");
-    brand->setObjectName("sidebarBrand");
-
-    auto *brandSubtitle = new QLabel("书 店 管 理 系 统");
-    brandSubtitle->setObjectName("sidebarSubtitle");
-
-    sidebarLayout->addWidget(brand);
-    sidebarLayout->addWidget(brandSubtitle);
-    sidebarLayout->addSpacing(26);
-
-    auto *menuLabel = new QLabel("功能导航");
-    menuLabel->setObjectName("sidebarCaption");
-
-    sidebarLayout->addWidget(menuLabel);
-
-    QStringList navNames = {
-        "系统首页",
-        "图书查询",
-        "图书购买",
-        "图书管理",
-        "库存管理",
-        "账户管理",
-        "财务统计",
-        "系统日志"
-    };
-
-    for (int i = 0; i < navNames.size(); ++i) {
-        auto *button = new QPushButton(navNames[i]);
-
+    auto *nav=new QVBoxLayout(sidebar);
+    nav->setContentsMargins(14,24,14,18);
+    nav->setSpacing(7);
+    nav->addWidget(label("Bookstore","sidebarBrand"));
+    nav->addWidget(label("书 店 管 理 系 统","sidebarSubtitle"));
+    nav->addSpacing(20);
+    nav->addWidget(label("功能导航","sidebarCaption"));
+    for (int i=0;i<names.size();++i) {
+        auto *button=new QPushButton(names[i]);
         button->setObjectName("navButton");
         button->setCheckable(true);
-        button->setMinimumHeight(44);
+        button->setMinimumHeight(38);
         button->setCursor(Qt::PointingHandCursor);
-
         navButtons_.append(button);
-        sidebarLayout->addWidget(button);
-
-        connect(
-            button,
-            &QPushButton::clicked,
-            this,
-            [this, i]() {
-                switchPage(i);
-            }
-        );
+        nav->addWidget(button);
+        connect(button,&QPushButton::clicked,this,[this,i]{switchPage(i);});
     }
+    nav->addStretch();
+    nav->addWidget(label("BOOKSTORE / 2026","sidebarCaption"));
+    auto *scroll=new QScrollArea;
+    scroll->setObjectName("sidebarScroll");
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setFixedWidth(205);
+    scroll->setWidget(sidebar);
+    root->addWidget(scroll);
 
-    sidebarLayout->addStretch();
-
-    auto *version = new QLabel("BOOKSTORE  /  2026");
-    version->setObjectName("sidebarCaption");
-
-    sidebarLayout->addWidget(version);
-
-    // ========================
-    // 右侧内容区
-    // ========================
-
-    auto *content = new QWidget;
+    auto *content=new QWidget;
     content->setObjectName("content");
-
-    auto *contentLayout = new QVBoxLayout(content);
-    contentLayout->setContentsMargins(0, 0, 0, 0);
-    contentLayout->setSpacing(0);
-
-    // 顶部信息栏
-    auto *header = new QFrame;
+    auto *right=new QVBoxLayout(content);
+    right->setContentsMargins(0,0,0,0);
+    right->setSpacing(0);
+    auto *header=new QFrame;
     header->setObjectName("header");
-    header->setFixedHeight(76);
-
-    auto *headerLayout = new QHBoxLayout(header);
-    headerLayout->setContentsMargins(28, 12, 28, 12);
-
-    auto *systemTitle = new QLabel("书店管理工作台");
-    systemTitle->setObjectName("headerTitle");
-
-    userLabel_ = new QLabel(
-        "当前账户：" + userID_ + "  |  " + privilegeText()
-    );
-
-    userLabel_->setObjectName("userLabel");
-    userLabel_->setTextFormat(Qt::PlainText);
-
-    auto *logoutButton = new QPushButton("退出登录");
-    logoutButton->setObjectName("secondaryButton");
-    logoutButton->setCursor(Qt::PointingHandCursor);
-
-    headerLayout->addWidget(systemTitle);
-    headerLayout->addStretch();
-    headerLayout->addWidget(userLabel_);
-    headerLayout->addSpacing(12);
-
-    auto *switchButton = new QPushButton("切换账户");
-
+    auto *head=new QHBoxLayout(header);
+    head->setContentsMargins(22,12,22,12);
+    head->addWidget(label("书店管理工作台","headerTitle"),1);
+    userLabel_=label("","userLabel");
+    head->addWidget(userLabel_);
+    auto *switchButton=new QPushButton("切换账户");
+    auto *logoutButton=new QPushButton("退出登录");
     switchButton->setObjectName("secondaryButton");
+    logoutButton->setObjectName("secondaryButton");
+    head->addWidget(switchButton);
+    head->addWidget(logoutButton);
+    connect(switchButton,&QPushButton::clicked,this,&MainWindow::switchAccount);
+    connect(logoutButton,&QPushButton::clicked,this,&MainWindow::requestLogout);
+    right->addWidget(header);
 
-    headerLayout->addWidget(switchButton);
-
-    connect(
-        switchButton,
-        &QPushButton::clicked,
-        this,
-        &MainWindow::switchAccount
-    );
-
-    headerLayout->addWidget(logoutButton);
-
-    connect(
-        logoutButton,
-        &QPushButton::clicked,
-        this,
-        &MainWindow::requestLogout
-    );
-
-    // ========================
-    // 功能页面
-    // ========================
-
-    pages_ = new QStackedWidget;
+    pages_=new QStackedWidget;
     pages_->setObjectName("pages");
-
-    pages_->addWidget(createDashboard());
-
-    bookQueryPage_ = new BookPage(adapter_, false);
-
-    bookPurchasePage_ = new BookPage(adapter_, true);
-
-    pages_->addWidget(bookQueryPage_);
-
-    pages_->addWidget(bookPurchasePage_);
-
-    pages_->addWidget(createPlaceholder(
-        "图书管理",
-        "新建图书、选择图书及修改图书信息。"
-    ));
-
-    pages_->addWidget(createPlaceholder(
-        "库存管理",
-        "查看库存、录入进货数量和进货成本。"
-    ));
-
-    pages_->addWidget(createPlaceholder(
-        "账户管理",
-        "管理账户、修改密码及切换用户。"
-    ));
-
-    pages_->addWidget(createPlaceholder(
-        "财务统计",
-        "查看系统收入、支出及财务报告。"
-    ));
-
-    pages_->addWidget(createPlaceholder(
-        "系统日志",
-        "查看系统操作日志及员工报告。"
-    ));
-
-    contentLayout->addWidget(header);
-    contentLayout->addWidget(pages_, 1);
-
-    rootLayout->addWidget(sidebar);
-    rootLayout->addWidget(content, 1);
-
+    right->addWidget(pages_,1);
+    root->addWidget(content,1);
     setCentralWidget(central);
-
-    // 底部状态栏
-    statusBar()->showMessage("系统就绪");
-
-    sessionLabel_ = new QLabel;
-
-    sessionLabel_->setTextFormat(Qt::PlainText);
-
-    sessionLabel_->setText(
-        privilegeText() +
-        "  |  登录层数：" +
-        QString::number(
-            static_cast<qulonglong>(
-                adapter_.sessionDepth()
-            )
-        ) + "    "
-    );
-
+    sessionLabel_=label("");
     statusBar()->addPermanentWidget(sessionLabel_);
-
-    switchPage(0);
-}
-
-QWidget *MainWindow::createDashboard() {
-    auto *page = new QWidget;
-
-    auto *layout = new QVBoxLayout(page);
-    layout->setContentsMargins(30, 28, 30, 28);
-    layout->setSpacing(22);
-
-    auto *title = new QLabel("系统首页");
-    title->setObjectName("pageTitle");
-
-    auto *subtitle = new QLabel(
-        "欢迎回来，" + userID_
-    );
-
-    subtitle->setObjectName("pageSubtitle");
-    subtitle->setTextFormat(Qt::PlainText);
-
-    layout->addWidget(title);
-    layout->addWidget(subtitle);
-
-    // 欢迎区域
-    auto *banner = new QFrame;
-    banner->setObjectName("welcomeBanner");
-
-    auto *bannerLayout = new QVBoxLayout(banner);
-    bannerLayout->setContentsMargins(28, 25, 28, 25);
-    bannerLayout->setSpacing(10);
-
-    auto *bannerTitle = new QLabel(
-        "让每一本书，都有迹可循。"
-    );
-
-    bannerTitle->setObjectName("bannerTitle");
-    bannerTitle->setWordWrap(true);
-
-    auto *bannerText = new QLabel(
-        "欢迎使用 Bookstore 书店管理系统，"
-        "请通过左侧导航栏选择所需功能。"
-    );
-
-    bannerText->setObjectName("bannerText");
-    bannerText->setWordWrap(true);
-
-    bannerLayout->addWidget(bannerTitle);
-    bannerLayout->addWidget(bannerText);
-
-    layout->addWidget(banner);
-
-    // 功能快捷入口
-    auto *quickTitle = new QLabel("快捷操作");
-    quickTitle->setObjectName("sectionTitle");
-
-    layout->addWidget(quickTitle);
-
-    auto *grid = new QGridLayout;
-    grid->setSpacing(16);
-
-    auto addCard = [this, grid](
-        const QString &title,
-        const QString &description,
-        int pageIndex,
-        int row,
-        int column
-    ) {
-        auto *card = new QFrame;
-        card->setObjectName("dashboardCard");
-
-        auto *cardLayout = new QVBoxLayout(card);
-        cardLayout->setContentsMargins(20, 18, 20, 18);
-        cardLayout->setSpacing(10);
-
-        auto *cardTitle = new QLabel(title);
-        cardTitle->setObjectName("cardTitle");
-
-        auto *cardDescription = new QLabel(description);
-        cardDescription->setObjectName("pageSubtitle");
-        cardDescription->setWordWrap(true);
-
-        auto *button = new QPushButton("进入功能");
-        button->setObjectName("secondaryButton");
-
-        connect(
-            button,
-            &QPushButton::clicked,
-            this,
-            [this, pageIndex]() {
-                switchPage(pageIndex);
-            }
-        );
-
-        cardLayout->addWidget(cardTitle);
-        cardLayout->addWidget(cardDescription);
-        cardLayout->addStretch();
-        cardLayout->addWidget(button);
-
-        grid->addWidget(card, row, column);
-    };
-
-    addCard(
-        "图书查询",
-        "检索书店中的图书信息。",
-        1, 0, 0
-    );
-
-    addCard(
-        "图书购买",
-        "选择图书并完成购买。",
-        2, 0, 1
-    );
-
-    addCard(
-        "账户管理",
-        "维护当前账户相关信息。",
-        5, 1, 0
-    );
-
-    if (privilege_ == 7) {
-        addCard(
-            "财务统计",
-            "查看书店财务数据。",
-            6, 1, 1
-        );
-    } else if (privilege_ >= 3) {
-        addCard(
-            "库存管理",
-            "管理图书库存及进货。",
-            4, 1, 1
-        );
-    }
-
-    layout->addLayout(grid);
-    layout->addStretch();
-
-    return page;
-}
-
-QWidget *MainWindow::createPlaceholder(
-    const QString &title,
-    const QString &description
-) {
-    auto *page = new QWidget;
-
-    auto *layout = new QVBoxLayout(page);
-    layout->setContentsMargins(30, 28, 30, 28);
-    layout->setSpacing(16);
-
-    auto *titleLabel = new QLabel(title);
-    titleLabel->setObjectName("pageTitle");
-
-    auto *descriptionLabel = new QLabel(description);
-    descriptionLabel->setObjectName("pageSubtitle");
-    descriptionLabel->setWordWrap(true);
-
-    auto *card = new QFrame;
-    card->setObjectName("dashboardCard");
-
-    auto *cardLayout = new QVBoxLayout(card);
-
-    auto *placeholder = new QLabel(
-        "此功能将在后续阶段接入"
-    );
-
-    placeholder->setAlignment(Qt::AlignCenter);
-    placeholder->setObjectName("pageSubtitle");
-
-    cardLayout->addStretch();
-    cardLayout->addWidget(placeholder);
-    cardLayout->addStretch();
-
-    layout->addWidget(titleLabel);
-    layout->addWidget(descriptionLabel);
-    layout->addWidget(card, 1);
-
-    return page;
-}
-
-void MainWindow::switchPage(int index) {
-    if (index < 0 || index >= pages_->count()) {
-        return;
-    }
-
-    if (!canAccessPage(index)) {
-        QMessageBox::warning(
-            this,
-            "权限不足",
-            "当前账户没有访问该功能的权限。"
-        );
-        return;
-    }
-
-    pages_->setCurrentIndex(index);
-
-    for (int i = 0; i < navButtons_.size(); ++i) {
-        navButtons_[i]->setChecked(i == index);
-    }
-
-    // 每次进入图书页面时刷新真实数据
-    if (index == 1) {
-        bookQueryPage_->refresh();
-    }
-
-    if (index == 2) {
-        bookPurchasePage_->refresh();
-    }
-
-    statusBar()->showMessage(
-        "当前页面：" + navButtons_[index]->text()
-    );
-}
-
-void MainWindow::requestLogout() {
-    auto result = QMessageBox::question(
-        this,
-        "退出登录",
-        "确定要退出当前账户吗？",
-        QMessageBox::Yes | QMessageBox::No,
-        QMessageBox::No
-    );
-
-    if (result != QMessageBox::Yes) {
-        return;
-    }
-
-    // 存在上一层登录时，只退出当前账户
-    if (adapter_.sessionDepth() > 1) {
-        CommandResult logoutResult =
-            adapter_.logout();
-
-        if (!logoutResult.success) {
-            QMessageBox::warning(
-                this,
-                "退出失败",
-                "无法退出当前账户。"
-            );
-
-            return;
-        }
-
-        refreshSession();
-
-        return;
-    }
-
-    logoutRequested_ = true;
-
-    close();
-}
-
-bool MainWindow::logoutRequested() const {
-    return logoutRequested_;
-}
-
-void MainWindow::closeEvent(QCloseEvent *event) {
-    if (!logoutRequested_) {
-        auto result = QMessageBox::question(
-            this,
-            "关闭系统",
-            "确定要关闭 Bookstore 吗？",
-            QMessageBox::Yes | QMessageBox::No,
-            QMessageBox::No
-        );
-
-        if (result != QMessageBox::Yes) {
-            event->ignore();
-            return;
-        }
-    }
-
-    event->accept();
-
-    emit sessionEnded();
 }
 
 QString MainWindow::privilegeText() const {
-    switch (privilege_) {
-        case 7:
-            return "管理员";
-
-        case 3:
-            return "员工";
-
-        case 1:
-            return "顾客";
-
-        default:
-            return "游客";
+    switch(privilege_) {
+        case 7:return "管理员";
+        case 3:return "员工";
+        case 1:return "顾客";
+        default:return "游客";
     }
 }
-
 bool MainWindow::canAccessPage(int index) const {
-    switch (index) {
-        case 0:
-            return true;
-
-        case 1:
-        case 2:
-        case 5:
-            return privilege_ >= 1;
-
-        case 3:
-        case 4:
-            return privilege_ >= 3;
-
-        case 6:
-        case 7:
-            return privilege_ == 7;
-
-        default:
-            return false;
+    switch(index) {
+        case 0:return true;
+        case 1:case 2:case 5:return privilege_>=1;
+        case 3:case 4:return privilege_>=3;
+        case 6:case 7:return privilege_==7;
+        default:return false;
     }
 }
-
-void MainWindow::applyPermissions() {
-    for (int i = 0; i < navButtons_.size(); ++i) {
-        navButtons_[i]->setVisible(
-            canAccessPage(i)
-        );
+QWidget *MainWindow::createDashboard() {
+    auto *page=new QWidget;
+    auto *layout=new QVBoxLayout(page);
+    layout->setContentsMargins(28,24,28,24);
+    layout->setSpacing(15);
+    layout->addWidget(label("系统首页","pageTitle"));
+    layout->addWidget(label("欢迎回来，"+userID_+" · "+privilegeText(),"pageSubtitle"));
+    auto *banner=new QFrame;
+    banner->setObjectName("welcomeBanner");
+    auto *bannerLayout=new QVBoxLayout(banner);
+    bannerLayout->setContentsMargins(24,22,24,22);
+    bannerLayout->addWidget(label("让每一本书，都有迹可循。","bannerTitle"));
+    bannerLayout->addWidget(label("从左侧选择功能，所有业务由原有 Bookstore 后端执行。","bannerText"));
+    layout->addWidget(banner);
+    layout->addWidget(label("快捷操作","sectionTitle"));
+    auto *grid=new QGridLayout;
+    grid->setSpacing(12);
+    const QVector<int> entries={1,2,5,4,6,7};
+    int n=0;
+    for(int index:entries) {
+        if(!canAccessPage(index)) continue;
+        auto *card=new QFrame;
+        card->setObjectName("dashboardCard");
+        auto *box=new QVBoxLayout(card);
+        box->setContentsMargins(16,14,16,14);
+        box->addWidget(label(names[index],"cardTitle"));
+        auto *button=new QPushButton("进入功能");
+        button->setObjectName("secondaryButton");
+        box->addWidget(button);
+        connect(button,&QPushButton::clicked,this,[this,index]{switchPage(index);});
+        grid->addWidget(card,n/2,n%2);
+        ++n;
     }
-
-    if (!canAccessPage(pages_->currentIndex())) {
-        switchPage(0);
-    }
+    layout->addLayout(grid);
+    layout->addStretch();
+    return page;
 }
 
-void MainWindow::switchAccount() {
-    SwitchUserDialog dialog(adapter_, this);
-
-    if (dialog.exec() == QDialog::Accepted) {
-        refreshSession();
-
-        statusBar()->showMessage(
-            "账户切换成功", 3000
-        );
+void MainWindow::rebuildPages() {
+    // Recreate pages after every account switch so old privileged data is discarded.
+    while(pages_->count()) {
+        QWidget *old=pages_->widget(0);
+        pages_->removeWidget(old);
+        delete old;
     }
+    bookPages_.clear();
+    financePage_=nullptr;
+    logPage_=nullptr;
+    pages_->addWidget(createDashboard());
+    const QVector<BookPage::Mode> modes={BookPage::Mode::Query,BookPage::Mode::Purchase,
+                                       BookPage::Mode::Manage,BookPage::Mode::Inventory};
+    for(int i=0;i<4;++i) {
+        BookPage *page=nullptr;
+        if(canAccessPage(i+1)) page=new BookPage(adapter_,modes[i]);
+        bookPages_.append(page);
+        pages_->addWidget(page?static_cast<QWidget*>(page):new QWidget);
+    }
+    if (canAccessPage(5)) {
+        auto *accountScroll = new QScrollArea;
+        accountScroll->setWidgetResizable(true);
+        accountScroll->setFrameShape(QFrame::NoFrame);
+        accountScroll->setWidget(new AccountPage(adapter_));
+        pages_->addWidget(accountScroll);
+    } else pages_->addWidget(new QWidget);
+    if(canAccessPage(6)) financePage_=new ReportPage(adapter_,true);
+    if(canAccessPage(7)) logPage_=new ReportPage(adapter_,false);
+    pages_->addWidget(financePage_?static_cast<QWidget*>(financePage_):new QWidget);
+    pages_->addWidget(logPage_?static_cast<QWidget*>(logPage_):new QWidget);
 }
-
 void MainWindow::refreshSession() {
-    userID_ = QString::fromStdString(
-        adapter_.currentUser()
-    );
-
-    privilege_ = adapter_.currentPrivilege();
-
-    userLabel_->setText(
-        "当前账户：" + userID_ +
-        "  |  " + privilegeText()
-    );
-
-    sessionLabel_->setText(
-        privilegeText() +
-        "  |  登录层数：" +
-        QString::number(
-            static_cast<qulonglong>(
-                adapter_.sessionDepth()
-            )
-        ) + "    "
-    );
-
-    rebuildDashboard();
-
-    applyPermissions();
-
+    userID_=QString::fromStdString(adapter_.currentUser());
+    privilege_=adapter_.currentPrivilege();
+    userLabel_->setText("当前账户："+userID_+" | "+privilegeText());
+    sessionLabel_->setText(privilegeText()+" | 登录层数："+QString::number(
+        static_cast<qulonglong>(adapter_.sessionDepth()))+"   ");
+    for(int i=0;i<navButtons_.size();++i)
+        navButtons_[i]->setVisible(canAccessPage(i));
+    rebuildPages();
     switchPage(0);
 }
-
-void MainWindow::rebuildDashboard() {
-    QWidget *oldPage = pages_->widget(0);
-
-    pages_->removeWidget(oldPage);
-
-    oldPage->deleteLater();
-
-    pages_->insertWidget(
-        0, createDashboard()
-    );
+void MainWindow::switchPage(int index) {
+    if(index<0 || index>=pages_->count() || !canAccessPage(index)) return;
+    pages_->setCurrentIndex(index);
+    for(int i=0;i<navButtons_.size();++i) navButtons_[i]->setChecked(i==index);
+    if(index>=1 && index<=4 && bookPages_[index-1]) bookPages_[index-1]->refresh();
+    if(index==6 && financePage_) financePage_->refresh();
+    if(index==7 && logPage_) logPage_->refresh();
+    statusBar()->showMessage("当前页面："+names[index]);
+}
+void MainWindow::switchAccount() {
+    SwitchUserDialog dialog(adapter_,this);
+    if(dialog.exec()==QDialog::Accepted) {
+        refreshSession();
+        statusBar()->showMessage("账户切换成功",3000);
+    }
+}
+void MainWindow::requestLogout() {
+    if(QMessageBox::question(this,"退出登录","确定退出当前账户？",
+        QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return;
+    if(adapter_.sessionDepth()>1) {
+        if(!adapter_.logout().success) {
+            QMessageBox::warning(this,"退出失败","无法退出当前账户。");
+            return;
+        }
+        refreshSession();
+        return;
+    }
+    logoutRequested_=true;
+    close();
+}
+bool MainWindow::logoutRequested() const {return logoutRequested_;}
+void MainWindow::closeEvent(QCloseEvent *event) {
+    if(!logoutRequested_ && QMessageBox::question(this,"关闭系统","确定关闭 Bookstore？",
+       QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) {
+        event->ignore();return;
+    }
+    event->accept();
+    emit sessionEnded();
 }

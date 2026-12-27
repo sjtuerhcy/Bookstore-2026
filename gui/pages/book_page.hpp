@@ -1,43 +1,38 @@
-
 #pragma once
-
-#include <string>
 #include <QWidget>
 #include <QString>
+#include <QStringList>
+#include <string>
 
 class BookstoreAdapter;
 class QComboBox;
 class QLineEdit;
 class QTableWidget;
-class QPushButton;
 class QLabel;
+class QPushButton;
 
 class BookPage : public QWidget {
 public:
-    explicit BookPage(
-        BookstoreAdapter &adapter,
-        bool purchaseMode = false,
-        QWidget *parent = nullptr
-    );
-
+    enum class Mode { Query, Purchase, Manage, Inventory };
+    explicit BookPage(BookstoreAdapter &adapter, Mode mode, QWidget *parent = nullptr);
     void refresh();
-
 private:
     BookstoreAdapter &adapter_;
-
-    bool purchaseMode_;
-
-    QComboBox *filterBox_;
-    QLineEdit *searchEdit_;
+    Mode mode_;
+    QComboBox *filter_;
+    QLineEdit *search_;
     QTableWidget *table_;
-    QPushButton *buyButton_;
-    QLabel *statusLabel_;
-
-    void search();
-
-    void displayBooks(const std::string &output);
-
-    void buySelectedBook();
-
-    void updateSelection();
+    QLabel *status_;
+    QLabel *selected_;
+    QPushButton *rowAction_ = nullptr;
+    QPushButton *editAction_ = nullptr;
+    void load();
+    void updateActions();
+    void selectOrCreate();
+    void selectRow();
+    void editSelected();
+    void importSelected();
+    void buySelected();
+    QStringList currentRow() const;
+    QStringList selectedRecord();
 };

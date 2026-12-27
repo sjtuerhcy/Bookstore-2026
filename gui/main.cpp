@@ -1,91 +1,54 @@
-
 #include <QApplication>
 #include <QDialog>
 #include <QFile>
 #include <QFont>
 #include <QEventLoop>
 #include <QMessageBox>
-#include <QString>
-
+#include <QLockFile>
+#include <QDir>
+#include <QStyleFactory>
 #include "bookstore_adapter.hpp"
 #include "dialogs/login_dialog.hpp"
 #include "mainwindow.hpp"
 
-int main(int argc, char *argv[]) {
-    QApplication app(argc, argv);
-
+int main(int argc,char *argv[]) {
+    QApplication app(argc,argv);
     app.setApplicationName("Bookstore");
     app.setApplicationVersion("1.0.0");
-
-    app.setFont(QFont("Noto Sans CJK SC", 11));
-
+    app.setStyle(QStyleFactory::create("Fusion"));
+    app.setFont(QFont("Noto Sans CJK SC",11));
     app.setQuitOnLastWindowClosed(false);
 
-    // 加载统一的 QSS 样式
-    QFile styleFile(":/styles/style.qss");
+    QFile style(":/styles/style.qss");
+    if(style.open(QIODevice::ReadOnly)) app.setStyleSheet(QString::fromUtf8(style.readAll()));
 
-    if (styleFile.open(QIODevice::ReadOnly)) {
-        app.setStyleSheet(
-            QString::fromUtf8(styleFile.readAll())
-        );
-        styleFile.close();
+    // Prevent two GUI instances from writing to the same working directory.
+    // The unchanged CLI does not participate in this lock: do not run it concurrently.
+    QLockFile lock(QDir::current().filePath(".bookstore-gui.lock"));
+    if(!lock.tryLock(0)) {
+        QMessageBox::warning(nullptr,"无法启动","当前数据目录已有 GUI 实例运行。");
+        return 1;
     }
-
-    // 整个程序共用一个后端实例
     BookstoreAdapter adapter;
+    while(true) {
+        LoginDialog login(adapter);
+        if(login.exec()!=QDialog::Accepted) break;
+        MainWindow window(adapter,login.userID());
+        QEventLoop loop;
+        QObject::connect(&window,&MainWindow::sessionEnded,&loop,&QEventLoop::quit);
+        window.show();
+        loop.exec();
 
-    while (true) {
-        LoginDialog loginDialog(adapter);
-
-        if (loginDialog.exec() != QDialog::Accepted) {
+        bool ok=true;
+        while(adapter.sessionDepth()>0) {
+            if(!adapter.logout().success) {ok=false;break;}
+        }
+        if(!ok) {
+            QMessageBox::warning(nullptr,"系统错误","退出会话失败，程序将关闭。");
             break;
         }
-
-        MainWindow mainWindow(
-            adapter,
-            loginDialog.userID()
-        );
-
-        QEventLoop sessionLoop;
-
-        QObject::connect(
-            &mainWindow,
-            &MainWindow::sessionEnded,
-            &sessionLoop,
-            &QEventLoop::quit
-        );
-
-        mainWindow.show();
-
-        sessionLoop.exec();
-
-        // 主窗口关闭后，清理剩余登录状态
-        bool cleanupSuccess = true;
-
-        while (adapter.sessionDepth() > 0) {
-            CommandResult result = adapter.logout();
-
-            if (!result.success) {
-                cleanupSuccess = false;
-                break;
-            }
-        }
-
-        if (!cleanupSuccess) {
-            QMessageBox::warning(
-                nullptr,
-                "系统错误",
-                "退出登录失败，程序将关闭"
-            );
-            break;
-        }
-
-        // 如果是退出登录，则重新打开登录窗口
-        // 如果是关闭主窗口，则结束程序
-        if (!mainWindow.logoutRequested()) {
-            break;
-        }
+        if(!window.logoutRequested()) break;
     }
-
+    adapter.execute("quit");
     return 0;
 }

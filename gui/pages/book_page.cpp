@@ -1,6 +1,6 @@
-
 #include "book_page.hpp"
 #include "../bookstore_adapter.hpp"
+#include "validation.hpp"
 
 #include <QLabel>
 #include <QLineEdit>
@@ -13,523 +13,368 @@
 #include <QHBoxLayout>
 #include <QFormLayout>
 #include <QMessageBox>
-#include <QAbstractItemView>
+#include <QInputDialog>
 #include <QDialog>
+#include <QDialogButtonBox>
 #include <QSpinBox>
-#include <QStringList>
-
+#include <QAbstractItemView>
+#include <algorithm>
 #include <limits>
 
-BookPage::BookPage(
-    BookstoreAdapter &adapter,
-    bool purchaseMode,
-    QWidget *parent
-)
-    : QWidget(parent),
-      adapter_(adapter),
-      purchaseMode_(purchaseMode) {
+namespace {
+QLabel *plainLabel(const QString &text) {
+    auto *label = new QLabel(text);
+    label->setTextFormat(Qt::PlainText);
+    label->setWordWrap(true);
+    return label;
+}
+QStringList parseLine(QString line) {
+    if (line.endsWith('\r')) line.chop(1);
+    auto parts = line.split('\t', Qt::KeepEmptyParts);
+    return parts.size() == 6 ? parts : QStringList{};
+}
+void failure(QWidget *parent, const QString &message) {
+    QMessageBox::warning(parent, "操作失败", message);
+}
+bool confirm(QWidget *parent, const QString &message) {
+    return QMessageBox::question(parent, "请确认", message,
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
+}
+}
 
+BookPage::BookPage(BookstoreAdapter &adapter, Mode mode, QWidget *parent)
+    : QWidget(parent), adapter_(adapter), mode_(mode) {
     auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(28, 24, 28, 24);
+    layout->setSpacing(14);
+    const QString title = mode == Mode::Query ? "图书查询" :
+        mode == Mode::Purchase ? "图书购买" :
+        mode == Mode::Manage ? "图书管理" : "库存管理";
+    auto *heading = new QLabel(title);
+    heading->setObjectName("pageTitle");
+    auto *hint = plainLabel(mode == Mode::Query || mode == Mode::Purchase
+        ? "支持 ISBN、书名、作者及单个关键词的精确查询。"
+        : "先选择图书；当前选书由后端登录会话保存。新建图书的库存初始为零。");
+    hint->setObjectName("pageSubtitle");
+    layout->addWidget(heading);
+    layout->addWidget(hint);
 
-    layout->setContentsMargins(30, 28, 30, 28);
-    layout->setSpacing(18);
+    filter_ = new QComboBox;
+    filter_->addItem("全部图书", "");
+    filter_->addItem("ISBN", "ISBN");
+    filter_->addItem("书名", "name");
+    filter_->addItem("作者", "author");
+    filter_->addItem("关键词", "keyword");
+    search_ = new QLineEdit;
+    search_->setPlaceholderText("请输入完整查询条件");
+    search_->setEnabled(false);
+    auto *query = new QPushButton("查询");
+    auto *reset = new QPushButton("重置");
+    reset->setObjectName("secondaryButton");
+    auto *bar = new QHBoxLayout;
+    bar->addWidget(filter_);
+    bar->addWidget(search_, 1);
+    bar->addWidget(query);
+    bar->addWidget(reset);
+    layout->addLayout(bar);
 
-    // 页面标题
-    auto *title = new QLabel(
-        purchaseMode_ ? "图书购买" : "图书查询"
-    );
+    selected_ = plainLabel("");
+    selected_->setObjectName("pageSubtitle");
+    selected_->setVisible(mode == Mode::Manage || mode == Mode::Inventory);
+    layout->addWidget(selected_);
 
-    title->setObjectName("pageTitle");
-
-    auto *subtitle = new QLabel(
-        purchaseMode_
-            ? "选择需要购买的图书并输入购买数量。"
-            : "浏览书店中的图书，支持多种条件查询。"
-    );
-
-    subtitle->setObjectName("pageSubtitle");
-
-    // 搜索区域
-    filterBox_ = new QComboBox;
-
-    filterBox_->addItem("全部图书", "");
-    filterBox_->addItem("ISBN", "ISBN");
-    filterBox_->addItem("书名", "name");
-    filterBox_->addItem("作者", "author");
-    filterBox_->addItem("关键词", "keyword");
-
-    filterBox_->setMinimumWidth(125);
-
-    searchEdit_ = new QLineEdit;
-
-    searchEdit_->setPlaceholderText(
-        "请输入完整的查询内容"
-    );
-
-    searchEdit_->setEnabled(false);
-
-    auto *searchButton = new QPushButton("查询");
-
-    auto *refreshButton = new QPushButton("重置");
-    refreshButton->setObjectName("secondaryButton");
-
-    auto *searchLayout = new QHBoxLayout;
-
-    searchLayout->setSpacing(12);
-
-    searchLayout->addWidget(filterBox_);
-    searchLayout->addWidget(searchEdit_, 1);
-    searchLayout->addWidget(searchButton);
-    searchLayout->addWidget(refreshButton);
-
-    // 图书数据表格
     table_ = new QTableWidget;
-
     table_->setColumnCount(6);
-
-    table_->setHorizontalHeaderLabels({
-        "ISBN",
-        "书名",
-        "作者",
-        "关键词",
-        "售价",
-        "库存"
-    });
-
-    table_->setEditTriggers(
-        QAbstractItemView::NoEditTriggers
-    );
-
-    table_->setSelectionBehavior(
-        QAbstractItemView::SelectRows
-    );
-
-    table_->setSelectionMode(
-        QAbstractItemView::SingleSelection
-    );
-
+    table_->setHorizontalHeaderLabels({"ISBN","书名","作者","关键词","售价","库存"});
+    table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table_->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table_->setSelectionMode(QAbstractItemView::SingleSelection);
     table_->setAlternatingRowColors(true);
-
     table_->setShowGrid(false);
-
-    table_->verticalHeader()->setVisible(false);
-
+    table_->verticalHeader()->hide();
     table_->verticalHeader()->setDefaultSectionSize(42);
-
     auto *header = table_->horizontalHeader();
-
-    header->setSectionResizeMode(
-        QHeaderView::ResizeToContents
-    );
-
-    header->setSectionResizeMode(
-        1, QHeaderView::Stretch
-    );
-
-    header->setSectionResizeMode(
-        3, QHeaderView::Stretch
-    );
-
-    // 底部状态栏
-    statusLabel_ = new QLabel("尚未加载图书");
-
-    statusLabel_->setObjectName("pageSubtitle");
-
-    buyButton_ = new QPushButton("购买选中图书");
-
-    buyButton_->setEnabled(false);
-
-    buyButton_->setVisible(purchaseMode_);
-
-    auto *bottomLayout = new QHBoxLayout;
-
-    bottomLayout->addWidget(statusLabel_);
-    bottomLayout->addStretch();
-    bottomLayout->addWidget(buyButton_);
-
-    layout->addWidget(title);
-    layout->addWidget(subtitle);
-    layout->addLayout(searchLayout);
+    header->setSectionResizeMode(QHeaderView::ResizeToContents);
+    header->setSectionResizeMode(1, QHeaderView::Stretch);
+    header->setSectionResizeMode(3, QHeaderView::Stretch);
     layout->addWidget(table_, 1);
-    layout->addLayout(bottomLayout);
 
-    // 查询按钮
-    connect(
-        searchButton,
-        &QPushButton::clicked,
-        this,
-        &BookPage::search
-    );
+    auto *actions = new QHBoxLayout;
+    status_ = plainLabel("尚未加载");
+    status_->setObjectName("pageSubtitle");
+    actions->addWidget(status_, 1);
 
-    // 回车查询
-    connect(
-        searchEdit_,
-        &QLineEdit::returnPressed,
-        this,
-        &BookPage::search
-    );
-
-    // 重置查询
-    connect(
-        refreshButton,
-        &QPushButton::clicked,
-        this,
-        &BookPage::refresh
-    );
-
-    // 查询类型切换
-    connect(
-        filterBox_,
-        &QComboBox::currentIndexChanged,
-        this,
-        [this](int index) {
-            searchEdit_->setEnabled(index != 0);
-
-            if (index == 0) {
-                searchEdit_->clear();
-            }
+    if (mode == Mode::Purchase) {
+        rowAction_ = new QPushButton("购买选中图书");
+        actions->addWidget(rowAction_);
+        connect(rowAction_, &QPushButton::clicked, this, &BookPage::buySelected);
+        connect(table_, &QTableWidget::cellDoubleClicked, this,
+                [this](int, int){ buySelected(); });
+    }
+    if (mode == Mode::Manage || mode == Mode::Inventory) {
+        rowAction_ = new QPushButton("选择表中图书");
+        rowAction_->setObjectName("secondaryButton");
+        actions->addWidget(rowAction_);
+        connect(rowAction_, &QPushButton::clicked, this, &BookPage::selectRow);
+        if (mode == Mode::Manage) {
+            auto *create = new QPushButton("选择 / 新建 ISBN");
+            create->setObjectName("secondaryButton");
+            actions->addWidget(create);
+            connect(create, &QPushButton::clicked, this, &BookPage::selectOrCreate);
+            editAction_ = new QPushButton("修改当前图书");
+            connect(editAction_, &QPushButton::clicked, this, &BookPage::editSelected);
+        } else {
+            editAction_ = new QPushButton("为当前图书进货");
+            connect(editAction_, &QPushButton::clicked, this, &BookPage::importSelected);
         }
-    );
+        actions->addWidget(editAction_);
+    }
+    layout->addLayout(actions);
 
-    // 表格选择变化
-    connect(
-        table_,
-        &QTableWidget::itemSelectionChanged,
-        this,
-        &BookPage::updateSelection
-    );
-
-    // 购买按钮
-    connect(
-        buyButton_,
-        &QPushButton::clicked,
-        this,
-        &BookPage::buySelectedBook
-    );
-
-    // 双击图书进入购买弹窗
-    connect(
-        table_,
-        &QTableWidget::cellDoubleClicked,
-        this,
-        [this](int, int) {
-            if (purchaseMode_) {
-                buySelectedBook();
-            }
-        }
-    );
+    connect(query, &QPushButton::clicked, this, &BookPage::load);
+    connect(reset, &QPushButton::clicked, this, &BookPage::refresh);
+    connect(search_, &QLineEdit::returnPressed, this, &BookPage::load);
+    connect(filter_, &QComboBox::currentIndexChanged, this, [this](int index) {
+        search_->setEnabled(index != 0);
+        if (index == 0) search_->clear();
+    });
+    connect(table_, &QTableWidget::itemSelectionChanged, this, &BookPage::updateActions);
+    updateActions();
 }
 
 void BookPage::refresh() {
-    filterBox_->setCurrentIndex(0);
-    searchEdit_->clear();
-
-    search();
+    filter_->setCurrentIndex(0);
+    search_->clear();
+    load();
 }
 
-void BookPage::search() {
-    CommandResult result;
-
-    if (filterBox_->currentIndex() == 0) {
-        result = adapter_.showBooks();
-    } else {
-        QString value = searchEdit_->text();
-
-        if (value.isEmpty()) {
-            QMessageBox::warning(
-                this,
-                "查询失败",
-                "请输入查询内容"
-            );
-            return;
-        }
-
-        result = adapter_.searchBooks(
-            filterBox_->currentData()
-                .toString().toStdString(),
-            value.toStdString()
-        );
-    }
-
-    if (!result.success) {
-        table_->setRowCount(0);
-
-        statusLabel_->setText("查询失败");
-
-        QMessageBox::warning(
-            this,
-            "查询失败",
-            "查询条件不合法或当前账户权限不足"
-        );
-
-        return;
-    }
-
-    displayBooks(result.output);
-}
-
-void BookPage::displayBooks(
-    const std::string &output
-) {
-    table_->setSortingEnabled(false);
-    table_->clearContents();
+void BookPage::load() {
+    const auto field = filter_->currentData().toString();
+    auto result = field.isEmpty() ? adapter_.showBooks()
+        : adapter_.searchBooks(field.toStdString(), search_->text().toStdString());
     table_->setRowCount(0);
-
-    QString text = QString::fromStdString(output);
-
-    QStringList lines = text.split(
-        '\n', Qt::SkipEmptyParts
-    );
-
-    for (const QString &rawLine : lines) {
-        QString line = rawLine;
-
-        if (line.endsWith('\r')) {
-            line.chop(1);
-        }
-
-        QStringList fields = line.split(
-            '\t', Qt::KeepEmptyParts
-        );
-
-        if (fields.size() != 6) {
-            continue;
-        }
-
-        int row = table_->rowCount();
-
-        table_->insertRow(row);
-
-        for (int column = 0;
-             column < 6;
-             ++column) {
-
-            auto *item = new QTableWidgetItem(
-                fields[column]
-            );
-
-            if (column == 4 || column == 5) {
-                item->setTextAlignment(
-                    Qt::AlignRight |
-                    Qt::AlignVCenter
-                );
-            }
-
-            table_->setItem(row, column, item);
-        }
-    }
-
-    table_->clearSelection();
-
-    statusLabel_->setText(
-        QString("共 %1 条图书记录")
-            .arg(table_->rowCount())
-    );
-
-    updateSelection();
-}
-
-void BookPage::updateSelection() {
-    int row = table_->currentRow();
-
-    bool available = false;
-
-    if (row >= 0 &&
-        !table_->selectedItems().isEmpty() &&
-        table_->item(row, 5)) {
-
-        bool ok = false;
-
-        auto stock = table_->item(row, 5)
-            ->text().toLongLong(&ok);
-
-        available = ok && stock > 0;
-    }
-
-    buyButton_->setEnabled(
-        purchaseMode_ && available
-    );
-}
-
-void BookPage::buySelectedBook() {
-    int row = table_->currentRow();
-
-    if (row < 0 ||
-        table_->selectedItems().isEmpty()) {
-        QMessageBox::warning(
-            this,
-            "购买失败",
-            "请先选择一本图书"
-        );
-        return;
-    }
-
-    for (int column = 0; column < 6; ++column) {
-        if (!table_->item(row, column)) {
-            return;
-        }
-    }
-
-    QString isbn = table_->item(row, 0)->text();
-    QString name = table_->item(row, 1)->text();
-
-    bool priceOk = false;
-    bool stockOk = false;
-
-    double price = table_->item(row, 4)
-        ->text().toDouble(&priceOk);
-
-    qlonglong stock = table_->item(row, 5)
-        ->text().toLongLong(&stockOk);
-
-    if (!priceOk || !stockOk || stock <= 0) {
-        QMessageBox::warning(
-            this,
-            "购买失败",
-            "当前图书库存不足或数据异常"
-        );
-        return;
-    }
-
-    // 购买确认弹窗
-    QDialog dialog(this);
-
-    dialog.setWindowTitle("购买图书");
-    dialog.setMinimumWidth(440);
-
-    auto *layout = new QVBoxLayout(&dialog);
-
-    layout->setContentsMargins(28, 24, 28, 24);
-    layout->setSpacing(16);
-
-    auto *title = new QLabel("确认购买");
-    title->setObjectName("pageTitle");
-
-    auto *bookLabel = new QLabel(name);
-    bookLabel->setWordWrap(true);
-    bookLabel->setTextFormat(Qt::PlainText);
-
-    auto *isbnLabel = new QLabel(isbn);
-    isbnLabel->setTextFormat(Qt::PlainText);
-
-    auto *priceLabel = new QLabel(
-        QString("¥ %1").arg(price, 0, 'f', 2)
-    );
-
-    auto *stockLabel = new QLabel(
-        QString::number(stock)
-    );
-
-    auto *quantityBox = new QSpinBox;
-
-    int maximum = stock >
-        std::numeric_limits<int>::max()
-            ? std::numeric_limits<int>::max()
-            : static_cast<int>(stock);
-
-    quantityBox->setRange(1, maximum);
-
-    auto *totalLabel = new QLabel;
-
-    totalLabel->setStyleSheet(
-        "font-size: 22px;"
-        "font-weight: bold;"
-        "color: #286B53;"
-    );
-
-    auto updateTotal = [=]() {
-        totalLabel->setText(
-            QString("¥ %1").arg(
-                price * quantityBox->value(),
-                0, 'f', 2
-            )
-        );
-    };
-
-    updateTotal();
-
-    connect(
-        quantityBox,
-        &QSpinBox::valueChanged,
-        &dialog,
-        [updateTotal](int) {
-            updateTotal();
-        }
-    );
-
-    auto *form = new QFormLayout;
-
-    form->setSpacing(14);
-
-    form->addRow("图书", bookLabel);
-    form->addRow("ISBN", isbnLabel);
-    form->addRow("单价", priceLabel);
-    form->addRow("剩余库存", stockLabel);
-    form->addRow("购买数量", quantityBox);
-    form->addRow("预计金额", totalLabel);
-
-    auto *cancelButton = new QPushButton("取消");
-
-    cancelButton->setObjectName("secondaryButton");
-
-    auto *confirmButton = new QPushButton("确认购买");
-
-    auto *buttons = new QHBoxLayout;
-
-    buttons->addStretch();
-    buttons->addWidget(cancelButton);
-    buttons->addWidget(confirmButton);
-
-    layout->addWidget(title);
-    layout->addLayout(form);
-    layout->addLayout(buttons);
-
-    connect(
-        cancelButton,
-        &QPushButton::clicked,
-        &dialog,
-        &QDialog::reject
-    );
-
-    connect(
-        confirmButton,
-        &QPushButton::clicked,
-        &dialog,
-        &QDialog::accept
-    );
-
-    if (dialog.exec() != QDialog::Accepted) {
-        return;
-    }
-
-    CommandResult result = adapter_.buyBook(
-        isbn.toStdString(),
-        quantityBox->value()
-    );
-
     if (!result.success) {
-        QMessageBox::warning(
-            this,
-            "购买失败",
-            "库存不足、图书不存在或权限不足"
-        );
-
-        search();
-
+        status_->setText("查询失败");
+        updateActions();
+        failure(this, "查询条件无效或权限不足。");
         return;
     }
+    int skipped = 0;
+    for (const auto &line : QString::fromStdString(result.output).split('\n', Qt::SkipEmptyParts)) {
+        auto parts = parseLine(line);
+        if (parts.isEmpty()) { ++skipped; continue; }
+        const int r = table_->rowCount();
+        table_->insertRow(r);
+        for (int c=0; c<6; ++c) {
+            auto *item = new QTableWidgetItem(parts[c]);
+            if (c >= 4) item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+            table_->setItem(r,c,item);
+        }
+    }
+    table_->clearSelection();
+    status_->setText(QString("共 %1 条图书记录").arg(table_->rowCount()) +
+        (skipped ? QString("；%1 条格式异常").arg(skipped) : QString()));
+    updateActions();
+}
 
-    QString amount = QString::fromStdString(
-        result.output
-    ).trimmed();
+QStringList BookPage::currentRow() const {
+    if (table_->selectedItems().isEmpty() || table_->currentRow() < 0) return {};
+    QStringList values;
+    for (int c=0; c<6; ++c) {
+        auto *item = table_->item(table_->currentRow(),c);
+        if (!item) return {};
+        values << item->text();
+    }
+    return values;
+}
 
-    QMessageBox::information(
-        this,
-        "购买成功",
-        QString("成功购买 %1 本图书。\n实际成交金额：%2")
-            .arg(quantityBox->value())
-            .arg(amount)
-    );
+void BookPage::updateActions() {
+    auto row = currentRow();
+    auto isbn = QString::fromStdString(adapter_.selectedISBN());
+    selected_->setText(isbn.isEmpty() ? "当前未选择图书" : "当前选书：" + isbn);
+    if (rowAction_) {
+        bool enabled = !row.isEmpty();
+        if (mode_ == Mode::Purchase)
+            enabled = enabled && row[5].toLongLong() > 0;
+        rowAction_->setEnabled(enabled);
+    }
+    if (editAction_) editAction_->setEnabled(!isbn.isEmpty());
+}
 
-    search();
+void BookPage::selectOrCreate() {
+    bool ok = false;
+    auto isbn = QInputDialog::getText(this, "选择或新建图书", "ISBN（不存在则创建空白记录）",
+                                    QLineEdit::Normal, "", &ok);
+    if (!ok) return;
+    if (!isISBN(isbn.toStdString())) { failure(this,"ISBN 格式不合法。"); return; }
+    auto query = adapter_.searchBooks("ISBN", isbn.toStdString());
+    if (!query.success) { failure(this,"无法查询该 ISBN。"); return; }
+    if (QString::fromStdString(query.output).trimmed().isEmpty() &&
+        !confirm(this,"该 ISBN 尚不存在。确认创建空白图书记录？")) return;
+    if (!adapter_.selectBook(isbn.toStdString()).success) {
+        failure(this,"选择或创建失败。"); return;
+    }
+    refresh();
+}
+
+void BookPage::selectRow() {
+    auto row = currentRow();
+    if (row.isEmpty()) return;
+    if (!adapter_.selectBook(row[0].toStdString()).success) {
+        failure(this,"选择失败。"); return;
+    }
+    updateActions();
+    status_->setText("已选择：" + row[0]);
+}
+
+QStringList BookPage::selectedRecord() {
+    auto isbn = adapter_.selectedISBN();
+    if (isbn.empty()) return {};
+    auto result = adapter_.searchBooks("ISBN",isbn);
+    if (!result.success) return {};
+    for (const auto &line : QString::fromStdString(result.output).split('\n', Qt::SkipEmptyParts)) {
+        auto fields = parseLine(line);
+        if (!fields.isEmpty() && fields[0].toStdString() == isbn) return fields;
+    }
+    return {};
+}
+
+void BookPage::editSelected() {
+    auto old = selectedRecord();
+    if (old.isEmpty()) { failure(this,"请先选择有效图书。"); return; }
+    QDialog dialog(this);
+    dialog.setWindowTitle("修改图书");
+    dialog.setMinimumWidth(480);
+    auto *layout = new QVBoxLayout(&dialog);
+    auto *form = new QFormLayout;
+    const QStringList labels = {"ISBN","书名","作者","关键词（以 | 分隔）","售价"};
+    const std::vector<std::string> keys = {"ISBN","name","author","keyword","price"};
+    std::vector<QLineEdit*> edits;
+    for (int i=0;i<5;++i) {
+        auto *edit = new QLineEdit(old[i]);
+        edits.push_back(edit);
+        form->addRow(labels[i],edit);
+    }
+    layout->addWidget(plainLabel("仅提交发生变化的字段。请遵守原系统的字符和长度限制。"));
+    layout->addLayout(form);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel);
+    if (auto *b=buttons->button(QDialogButtonBox::Save)) b->setText("保存");
+    if (auto *b=buttons->button(QDialogButtonBox::Ok)) b->setText("确认");
+    if (auto *b=buttons->button(QDialogButtonBox::Cancel)) b->setText("取消");
+    layout->addWidget(buttons);
+    connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    connect(buttons,&QDialogButtonBox::accepted,&dialog,[&] {
+        std::vector<std::pair<std::string,std::string>> changes;
+        for (int i=0;i<5;++i)
+            if (edits[i]->text()!=old[i]) changes.emplace_back(keys[i],edits[i]->text().toStdString());
+        if (changes.empty()) { dialog.reject(); return; }
+        if (!adapter_.modifyBook(changes).success) {
+            failure(&dialog,"修改失败：格式不合法、ISBN 冲突或权限不足。"); return;
+        }
+        dialog.accept();
+    });
+    if (dialog.exec()==QDialog::Accepted) {
+        refresh();
+        QMessageBox::information(this,"修改成功","图书资料已更新。");
+    }
+}
+
+void BookPage::importSelected() {
+    auto row = selectedRecord();
+    if (row.isEmpty()) { failure(this,"请先选择有效图书。"); return; }
+    QDialog dialog(this);
+    dialog.setWindowTitle("图书进货");
+    dialog.setMinimumWidth(430);
+    auto *layout = new QVBoxLayout(&dialog);
+    layout->addWidget(plainLabel("当前图书：" + row[0] + "  " + row[1]));
+    layout->addWidget(plainLabel("现有库存：" + row[5]));
+    auto *form = new QFormLayout;
+    auto *quantity = new QSpinBox;
+    quantity->setRange(1,std::numeric_limits<int>::max());
+    auto *cost = new QLineEdit;
+    cost->setPlaceholderText("例如 120.00");
+    form->addRow("进货数量",quantity);
+    form->addRow("总成本（非单价）",cost);
+    layout->addLayout(form);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    if (auto *b=buttons->button(QDialogButtonBox::Save)) b->setText("保存");
+    if (auto *b=buttons->button(QDialogButtonBox::Ok)) b->setText("确认");
+    if (auto *b=buttons->button(QDialogButtonBox::Cancel)) b->setText("取消");
+    layout->addWidget(buttons);
+    connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    connect(buttons,&QDialogButtonBox::accepted,&dialog,[&]{
+        long long costCents = 0;
+        if (!isTotalCost(cost->text().toStdString(),costCents) || costCents <= 0) {
+            failure(&dialog,"请输入合法的正数总成本，最多两位小数。"); return;
+        }
+        if (!confirm(&dialog,QString("确认进货 %1 本，总成本 %2？")
+            .arg(quantity->value()).arg(cost->text()))) return;
+        if (!adapter_.importStock(quantity->value(),cost->text().toStdString()).success) {
+            failure(&dialog,"进货失败：请检查数量、总成本及当前选书。"); return;
+        }
+        dialog.accept();
+    });
+    if (dialog.exec()==QDialog::Accepted) {
+        refresh();
+        QMessageBox::information(this,"进货成功","库存和财务记录已更新。");
+    }
+}
+
+void BookPage::buySelected() {
+    auto row = currentRow();
+    if (row.isEmpty()) return;
+    bool ok = false;
+    auto stock = row[5].toLongLong(&ok);
+    if (!ok || stock <= 0) { failure(this,"库存不足。"); return; }
+    QDialog dialog(this);
+    dialog.setWindowTitle("确认购买");
+    dialog.setMinimumWidth(420);
+    auto *layout = new QVBoxLayout(&dialog);
+    layout->addWidget(plainLabel(row[0] + "  " + row[1]));
+    auto *form = new QFormLayout;
+    auto *quantity = new QSpinBox;
+    quantity->setRange(1,static_cast<int>(std::min<qlonglong>(stock,std::numeric_limits<int>::max())));
+    auto *total = plainLabel("");
+    total->setObjectName("cardTitle");
+    QString digits = row[4];
+    const bool formatOk = digits.count('.') == 1 &&
+        digits.indexOf('.') == digits.size()-3;
+    digits.remove('.');
+    bool amountOk = false;
+    const long long cents = digits.toLongLong(&amountOk);
+    const bool validPrice = formatOk && amountOk && cents >= 0;
+    auto update = [=] {
+        if (!validPrice || (cents && quantity->value() > std::numeric_limits<long long>::max()/cents)) {
+            total->setText("金额超出范围");
+        } else {
+            total->setText("¥ " + QString::fromStdString(moneyText(cents*quantity->value())));
+        }
+    };
+    connect(quantity,&QSpinBox::valueChanged,&dialog,[update](int){update();});
+    update();
+    form->addRow("单价",plainLabel("¥ "+row[4]));
+    form->addRow("剩余库存",plainLabel(row[5]));
+    form->addRow("购买数量",quantity);
+    form->addRow("预计金额",total);
+    layout->addLayout(form);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    if (auto *b=buttons->button(QDialogButtonBox::Save)) b->setText("保存");
+    if (auto *b=buttons->button(QDialogButtonBox::Ok)) b->setText("确认");
+    if (auto *b=buttons->button(QDialogButtonBox::Cancel)) b->setText("取消");
+    layout->addWidget(buttons);
+    connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    QString actual;
+    connect(buttons,&QDialogButtonBox::accepted,&dialog,[&]{
+        if (!validPrice || (cents && quantity->value() > std::numeric_limits<long long>::max()/cents)) {
+            failure(&dialog,"金额超出范围。"); return;
+        }
+        auto result = adapter_.buyBook(row[0].toStdString(),quantity->value());
+        if (!result.success) { failure(&dialog,"购买失败：库存不足或权限不足。"); return; }
+        actual = QString::fromStdString(result.output).trimmed();
+        dialog.accept();
+    });
+    if (dialog.exec()==QDialog::Accepted) {
+        refresh();
+        QMessageBox::information(this,"购买成功","实际成交金额：¥ "+actual);
+    }
 }
