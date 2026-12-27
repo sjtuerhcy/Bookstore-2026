@@ -10,6 +10,7 @@ class QStackedWidget;
 class QPushButton;
 class QCloseEvent;
 class QWidget;
+class QLabel;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -34,15 +35,34 @@ private:
 
     QString userID_;
 
+    int privilege_ = 0;
+
     bool logoutRequested_ = false;
 
     QStackedWidget *pages_;
 
     QVector<QPushButton *> navButtons_;
 
+    QLabel *userLabel_;
+    QLabel *sessionLabel_;
+
     void setupUi();
+
     void switchPage(int index);
+
     void requestLogout();
+
+    void switchAccount();
+
+    void refreshSession();
+
+    void applyPermissions();
+
+    bool canAccessPage(int index) const;
+
+    QString privilegeText() const;
+
+    void rebuildDashboard();
 
     QWidget *createDashboard();
 

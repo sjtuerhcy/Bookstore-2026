@@ -7,8 +7,7 @@
 
 namespace {
 
-// 捕获后端通过 cout 输出的信息
-// 使用 RAII 保证原来的输出流能够自动恢复
+// 捕获后端输出
 class OutputCapture {
 public:
     explicit OutputCapture(std::ostream &stream)
@@ -33,7 +32,7 @@ private:
     std::streambuf *oldBuffer_;
 };
 
-// 检查参数是否为合法的单个命令参数
+// 检查命令参数是否合法
 bool validToken(const std::string &value) {
     return !value.empty() &&
            value.find_first_of(" \t\r\n") == std::string::npos &&
@@ -43,7 +42,7 @@ bool validToken(const std::string &value) {
 } // namespace
 
 
-// 统一执行后端命令并捕获输出
+// 执行后端命令
 CommandResult BookstoreAdapter::execute(
     const std::string &command
 ) {
@@ -59,7 +58,7 @@ CommandResult BookstoreAdapter::execute(
 }
 
 
-// 登录
+// 登录账户
 CommandResult BookstoreAdapter::login(
     const std::string &userID,
     const std::string &password
@@ -100,4 +99,52 @@ CommandResult BookstoreAdapter::registerUser(
 // 查询全部图书
 CommandResult BookstoreAdapter::showBooks() {
     return execute("show");
+}
+
+
+// 切换账户
+CommandResult BookstoreAdapter::switchUser(
+    const std::string &userID,
+    const std::string &password
+) {
+    if (!validToken(userID)) {
+        return {false, "", bookstore_.running()};
+    }
+
+    // 尝试免密切换
+    if (password.empty()) {
+        return execute("su " + userID);
+    }
+
+    if (!validToken(password)) {
+        return {false, "", bookstore_.running()};
+    }
+
+    return execute(
+        "su " + userID + " " + password
+    );
+}
+
+
+// 查询当前账户权限
+int BookstoreAdapter::currentPrivilege() const {
+    return bookstore_.getCurrentPrivilege();
+}
+
+
+// 查询当前用户 ID
+std::string BookstoreAdapter::currentUser() const {
+    return bookstore_.getCurrentUser();
+}
+
+
+// 查询登录栈深度
+std::size_t BookstoreAdapter::sessionDepth() const {
+    return bookstore_.getSessionDepth();
+}
+
+
+// 查询当前选中的图书 ISBN
+std::string BookstoreAdapter::selectedISBN() const {
+    return bookstore_.getSelectedISBN();
 }

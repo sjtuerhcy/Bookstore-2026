@@ -51,6 +51,8 @@ if(BUILD_GUI)
         gui/dialogs/register_dialog.hpp
         gui/dialogs/register_dialog.cpp
         gui/resources/resources.qrc
+        gui/dialogs/switch_user_dialog.hpp
+        gui/dialogs/switch_user_dialog.cpp
     )
 
     set_target_properties(bookstore_gui PROPERTIES

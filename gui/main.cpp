@@ -59,9 +59,19 @@ int main(int argc, char *argv[]) {
 
         sessionLoop.exec();
 
-        CommandResult result = adapter.logout();
+        // 主窗口关闭后，清理剩余登录状态
+        bool cleanupSuccess = true;
 
-        if (!result.success) {
+        while (adapter.sessionDepth() > 0) {
+            CommandResult result = adapter.logout();
+
+            if (!result.success) {
+                cleanupSuccess = false;
+                break;
+            }
+        }
+
+        if (!cleanupSuccess) {
             QMessageBox::warning(
                 nullptr,
                 "系统错误",

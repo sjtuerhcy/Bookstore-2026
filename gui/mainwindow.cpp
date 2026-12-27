@@ -1,7 +1,9 @@
 
 #include "mainwindow.hpp"
 #include "bookstore_adapter.hpp"
+#include "dialogs/switch_user_dialog.hpp"
 
+#include <QStringList>
 #include <QWidget>
 #include <QLabel>
 #include <QPushButton>
@@ -29,7 +31,15 @@ MainWindow::MainWindow(
     resize(1180, 760);
     setMinimumSize(900, 600);
 
+    userID_ = QString::fromStdString(
+        adapter_.currentUser()
+    );
+
+    privilege_ = adapter_.currentPrivilege();
+
     setupUi();
+
+    applyPermissions();
 }
 
 void MainWindow::setupUi() {
@@ -130,7 +140,7 @@ void MainWindow::setupUi() {
     systemTitle->setObjectName("headerTitle");
 
     auto *userLabel = new QLabel(
-        "当前账户：" + userID_
+        "当前账户：" + userID_ + "  |  " + privilegeText()
     );
 
     userLabel->setObjectName("userLabel");
@@ -142,8 +152,22 @@ void MainWindow::setupUi() {
 
     headerLayout->addWidget(systemTitle);
     headerLayout->addStretch();
-    headerLayout->addWidget(userLabel);
+    headerLayout->addWidget(userLabel_);
     headerLayout->addSpacing(12);
+
+    auto *switchButton = new QPushButton("切换账户");
+
+    switchButton->setObjectName("secondaryButton");
+
+    headerLayout->addWidget(switchButton);
+
+    connect(
+        switchButton,
+        &QPushButton::clicked,
+        this,
+        &MainWindow::switchAccount
+    );
+
     headerLayout->addWidget(logoutButton);
 
     connect(
@@ -208,12 +232,21 @@ void MainWindow::setupUi() {
     // 底部状态栏
     statusBar()->showMessage("系统就绪");
 
-    auto *sessionLabel = new QLabel(
-        "当前账户：" + userID_ + "    "
+    sessionLabel_ = new QLabel;
+
+    sessionLabel_->setTextFormat(Qt::PlainText);
+
+    sessionLabel_->setText(
+        privilegeText() +
+        "  |  登录层数：" +
+        QString::number(
+            static_cast<qulonglong>(
+                adapter_.sessionDepth()
+            )
+        ) + "    "
     );
 
-    sessionLabel->setTextFormat(Qt::PlainText);
-    statusBar()->addPermanentWidget(sessionLabel);
+    statusBar()->addPermanentWidget(sessionLabel_);
 
     switchPage(0);
 }
@@ -334,11 +367,19 @@ QWidget *MainWindow::createDashboard() {
         5, 1, 0
     );
 
-    addCard(
-        "财务统计",
-        "查看书店财务数据。",
-        6, 1, 1
-    );
+    if (privilege_ == 7) {
+        addCard(
+            "财务统计",
+            "查看书店财务数据。",
+            6, 1, 1
+        );
+    } else if (privilege_ >= 3) {
+        addCard(
+            "库存管理",
+            "管理图书库存及进货。",
+            4, 1, 1
+        );
+    }
 
     layout->addLayout(grid);
     layout->addStretch();
@@ -391,6 +432,16 @@ void MainWindow::switchPage(int index) {
         return;
     }
 
+    if (!canAccessPage(index)) {
+        QMessageBox::warning(
+            this,
+            "权限不足",
+            "当前账户没有访问该功能的权限。"
+        );
+
+        return;
+    }
+
     pages_->setCurrentIndex(index);
 
     for (int i = 0; i < navButtons_.size(); ++i) {
@@ -412,6 +463,26 @@ void MainWindow::requestLogout() {
     );
 
     if (result != QMessageBox::Yes) {
+        return;
+    }
+
+    // 存在上一层登录时，只退出当前账户
+    if (adapter_.sessionDepth() > 1) {
+        CommandResult logoutResult =
+            adapter_.logout();
+
+        if (!logoutResult.success) {
+            QMessageBox::warning(
+                this,
+                "退出失败",
+                "无法退出当前账户。"
+            );
+
+            return;
+        }
+
+        refreshSession();
+
         return;
     }
 
@@ -443,4 +514,108 @@ void MainWindow::closeEvent(QCloseEvent *event) {
     event->accept();
 
     emit sessionEnded();
+}
+
+QString MainWindow::privilegeText() const {
+    switch (privilege_) {
+        case 7:
+            return "管理员";
+
+        case 3:
+            return "员工";
+
+        case 1:
+            return "顾客";
+
+        default:
+            return "游客";
+    }
+}
+
+bool MainWindow::canAccessPage(int index) const {
+    switch (index) {
+        case 0:
+            return true;
+
+        case 1:
+        case 2:
+        case 5:
+            return privilege_ >= 1;
+
+        case 3:
+        case 4:
+            return privilege_ >= 3;
+
+        case 6:
+        case 7:
+            return privilege_ == 7;
+
+        default:
+            return false;
+    }
+}
+
+void MainWindow::applyPermissions() {
+    for (int i = 0; i < navButtons_.size(); ++i) {
+        navButtons_[i]->setVisible(
+            canAccessPage(i)
+        );
+    }
+
+    if (!canAccessPage(pages_->currentIndex())) {
+        switchPage(0);
+    }
+}
+
+void MainWindow::switchAccount() {
+    SwitchUserDialog dialog(adapter_, this);
+
+    if (dialog.exec() == QDialog::Accepted) {
+        refreshSession();
+
+        statusBar()->showMessage(
+            "账户切换成功", 3000
+        );
+    }
+}
+
+void MainWindow::refreshSession() {
+    userID_ = QString::fromStdString(
+        adapter_.currentUser()
+    );
+
+    privilege_ = adapter_.currentPrivilege();
+
+    userLabel_->setText(
+        "当前账户：" + userID_ +
+        "  |  " + privilegeText()
+    );
+
+    sessionLabel_->setText(
+        privilegeText() +
+        "  |  登录层数：" +
+        QString::number(
+            static_cast<qulonglong>(
+                adapter_.sessionDepth()
+            )
+        ) + "    "
+    );
+
+    rebuildDashboard();
+
+    applyPermissions();
+
+    switchPage(0);
+}
+
+void MainWindow::rebuildDashboard() {
+    QWidget *oldPage = pages_->widget(0);
+
+    pages_->removeWidget(oldPage);
+
+    oldPage->deleteLater();
+
+    pages_->insertWidget(
+        0, createDashboard()
+    );
 }
