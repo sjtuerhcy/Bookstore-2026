@@ -7,7 +7,6 @@
 
 #include <string>
 #include <vector>
-#include <cstddef>
 
 class Bookstore {
 public:
@@ -18,25 +17,6 @@ public:
         return running_;
     }
 
-    // 提供给图形化前端的只读会话查询接口
-    int getCurrentPrivilege() const {
-        return currentPrivilege();
-    }
-
-    std::string getCurrentUser() const {
-        return currentUser();
-    }
-
-    std::size_t getSessionDepth() const {
-        return sessions_.size();
-    }
-
-    std::string getSelectedISBN() const {
-        if (sessions_.empty()) {
-            return "";
-        }
-        return sessions_.back().selectedISBN;
-    }
 private:
     struct Session {
         std::string userID;
