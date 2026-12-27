@@ -1,93 +1,24 @@
 
 #include <QApplication>
-#include <QWidget>
+#include <QDialog>
 #include <QLabel>
-#include <QLineEdit>
 #include <QPushButton>
 #include <QVBoxLayout>
-#include <QFormLayout>
-#include <QMessageBox>
-#include <QCheckBox>
 #include <QFont>
+#include <QMessageBox>
 
 #include "bookstore_adapter.hpp"
+#include "dialogs/login_dialog.hpp"
 
 int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
 
     app.setFont(QFont("Noto Sans CJK SC", 11));
 
-    // 1. 创建真实后端适配器
-    BookstoreAdapter adapter;
+    app.setQuitOnLastWindowClosed(false);
 
-    // 2. 创建登录窗口
-    QWidget window;
-    window.setObjectName("loginWindow");
-    window.setWindowTitle("Bookstore - 用户登录");
-    window.setFixedSize(480, 420);
-
-    // 3. 创建整体布局
-    auto *layout = new QVBoxLayout(&window);
-    layout->setContentsMargins(45, 30, 45, 30);
-    layout->setSpacing(16);
-
-    // 4. 创建标题
-    auto *title = new QLabel("Bookstore");
-    title->setObjectName("title");
-    title->setAlignment(Qt::AlignCenter);
-
-    auto *subtitle = new QLabel("书店管理系统");
-    subtitle->setObjectName("subtitle");
-    subtitle->setAlignment(Qt::AlignCenter);
-
-    // 5. 创建输入框
-    auto *usernameEdit = new QLineEdit;
-    auto *passwordEdit = new QLineEdit;
-
-    usernameEdit->setPlaceholderText("请输入用户 ID");
-    passwordEdit->setPlaceholderText("请输入密码");
-
-    passwordEdit->setEchoMode(QLineEdit::Password);
-
-    usernameEdit->setMinimumHeight(38);
-    passwordEdit->setMinimumHeight(38);
-
-    auto *form = new QFormLayout;
-    form->setSpacing(14);
-
-    form->addRow("用户 ID", usernameEdit);
-    form->addRow("密码", passwordEdit);
-
-    // 6. 显示密码复选框
-    auto *showPassword = new QCheckBox("显示密码");
-
-    // 7. 登录按钮
-    auto *loginButton = new QPushButton("登 录");
-    loginButton->setMinimumHeight(44);
-
-    // 8. 状态提示
-    auto *statusLabel = new QLabel("请输入账户信息");
-    statusLabel->setObjectName("statusLabel");
-    statusLabel->setAlignment(Qt::AlignCenter);
-
-    auto *footer = new QLabel("BOOKSTORE · 2026");
-    footer->setObjectName("footer");
-    footer->setAlignment(Qt::AlignCenter);
-
-    // 9. 将所有控件加入布局
-    layout->addWidget(title);
-    layout->addWidget(subtitle);
-    layout->addStretch();
-    layout->addLayout(form);
-    layout->addWidget(showPassword);
-    layout->addWidget(loginButton);
-    layout->addWidget(statusLabel);
-    layout->addStretch();
-    layout->addWidget(footer);
-
-    // 10. QSS 界面样式
-    window.setStyleSheet(R"(
-        QWidget#loginWindow {
+    app.setStyleSheet(R"(
+        QDialog {
             background-color: #F5F5EF;
         }
 
@@ -97,18 +28,13 @@ int main(int argc, char *argv[]) {
 
         QLabel#title {
             color: #214E3F;
-            font-size: 34px;
+            font-size: 32px;
             font-weight: bold;
         }
 
         QLabel#subtitle {
             color: #75867C;
             font-size: 16px;
-        }
-
-        QLabel#statusLabel {
-            color: #75867C;
-            font-size: 13px;
         }
 
         QLabel#footer {
@@ -121,7 +47,8 @@ int main(int argc, char *argv[]) {
             color: #263D33;
             border: 1px solid #C9D2CA;
             border-radius: 6px;
-            padding: 5px 10px;
+            padding: 8px 10px;
+            min-height: 22px;
         }
 
         QLineEdit:focus {
@@ -133,8 +60,10 @@ int main(int argc, char *argv[]) {
             color: white;
             border: none;
             border-radius: 6px;
-            font-size: 16px;
+            padding: 10px 18px;
+            font-size: 15px;
             font-weight: bold;
+            min-height: 20px;
         }
 
         QPushButton:hover {
@@ -145,91 +74,84 @@ int main(int argc, char *argv[]) {
             background-color: #1D503E;
         }
 
+        QPushButton#secondaryButton {
+            background-color: transparent;
+            color: #286B53;
+            border: 1px solid #A8BDB0;
+        }
+
+        QPushButton#secondaryButton:hover {
+            background-color: #E2EDE5;
+        }
+
         QCheckBox {
             color: #64786B;
         }
     )");
 
-    // 11. 显示或隐藏密码
-    QObject::connect(
-        showPassword,
-        &QCheckBox::toggled,
-        &window,
-        [passwordEdit](bool checked) {
-            passwordEdit->setEchoMode(
-                checked
-                    ? QLineEdit::Normal
-                    : QLineEdit::Password
+    BookstoreAdapter adapter;
+
+    while (true) {
+        LoginDialog loginDialog(adapter);
+
+        if (loginDialog.exec() != QDialog::Accepted) {
+            break;
+        }
+
+        // 临时主窗口，下一阶段正式替换
+        QDialog mainWindow;
+        mainWindow.setWindowTitle("Bookstore - 管理系统");
+        mainWindow.resize(800, 550);
+
+        auto *layout = new QVBoxLayout(&mainWindow);
+        layout->setContentsMargins(40, 30, 40, 30);
+
+        auto *title = new QLabel("Bookstore");
+        title->setObjectName("title");
+        title->setAlignment(Qt::AlignCenter);
+
+        auto *welcome = new QLabel(
+            "欢迎进入书店管理系统，" +
+            loginDialog.userID()
+        );
+
+        welcome->setAlignment(Qt::AlignCenter);
+
+        auto *logoutButton = new QPushButton("退出登录");
+
+        layout->addStretch();
+        layout->addWidget(title);
+        layout->addWidget(welcome);
+        layout->addStretch();
+
+        layout->addWidget(
+            logoutButton, 0, Qt::AlignHCenter
+        );
+
+        QObject::connect(
+            logoutButton,
+            &QPushButton::clicked,
+            &mainWindow,
+            &QDialog::accept
+        );
+
+        int result = mainWindow.exec();
+
+        CommandResult logoutResult = adapter.logout();
+
+        if (!logoutResult.success) {
+            QMessageBox::warning(
+                nullptr,
+                "系统错误",
+                "退出登录失败，程序将关闭"
             );
+            break;
         }
-    );
 
-    // 12. 登录按钮连接真实 Bookstore 后端
-    QObject::connect(
-        loginButton,
-        &QPushButton::clicked,
-        &window,
-        [&]() {
-            std::string userID =
-                usernameEdit->text().toStdString();
-
-            std::string password =
-                passwordEdit->text().toStdString();
-
-            // 调用上一阶段编写的适配器
-            CommandResult result =
-                adapter.login(userID, password);
-
-            passwordEdit->clear();
-
-            if (result.success) {
-                statusLabel->setText(
-                    "登录成功：" +
-                    QString::fromStdString(userID)
-                );
-
-                statusLabel->setStyleSheet(
-                    "color: #286B53;"
-                );
-
-                QMessageBox::information(
-                    &window,
-                    "登录成功",
-                    "真实 Bookstore 后端登录成功！"
-                );
-
-                // 临时退出登录，方便重复测试
-                // 下一阶段会替换为进入主窗口
-                adapter.logout();
-
-            } else {
-                statusLabel->setText("登录失败");
-
-                statusLabel->setStyleSheet(
-                    "color: #C0392B;"
-                );
-
-                QMessageBox::warning(
-                    &window,
-                    "登录失败",
-                    "用户 ID 或密码错误"
-                );
-            }
+        if (result != QDialog::Accepted) {
+            break;
         }
-    );
+    }
 
-    // 13. 输入密码后按回车也可以登录
-    QObject::connect(
-        passwordEdit,
-        &QLineEdit::returnPressed,
-        loginButton,
-        &QPushButton::click
-    );
-
-    usernameEdit->setFocus();
-
-    // 14. 显示窗口并启动事件循环
-    window.show();
-
-    return app.exec();
+    return 0;
 }

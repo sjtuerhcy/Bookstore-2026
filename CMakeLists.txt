@@ -44,6 +44,10 @@ if(BUILD_GUI)
         gui/main.cpp
         gui/bookstore_adapter.hpp
         gui/bookstore_adapter.cpp
+        gui/dialogs/login_dialog.hpp
+        gui/dialogs/login_dialog.cpp
+        gui/dialogs/register_dialog.hpp
+        gui/dialogs/register_dialog.cpp
     )
 
     set_target_properties(bookstore_gui PROPERTIES
