@@ -1,0 +1,239 @@
+
+/* ==========================
+   Bookstore 2026 Theme
+   ========================== */
+
+QWidget {
+    color: #30443B;
+    font-size: 14px;
+}
+
+QDialog,
+QMainWindow,
+QWidget#mainCentral,
+QWidget#content,
+QStackedWidget#pages {
+    background-color: #F4F5F0;
+}
+
+/* 登录与注册窗口 */
+
+QLabel#title {
+    color: #214E3F;
+    font-size: 32px;
+    font-weight: bold;
+}
+
+QLabel#subtitle {
+    color: #75867C;
+    font-size: 16px;
+}
+
+QLabel#footer {
+    color: #91A096;
+    font-size: 11px;
+}
+
+/* 输入框 */
+
+QLineEdit,
+QSpinBox,
+QDoubleSpinBox,
+QComboBox {
+    background-color: #FFFFFF;
+    color: #263D33;
+    border: 1px solid #C9D2CA;
+    border-radius: 6px;
+    padding: 8px 10px;
+    min-height: 22px;
+}
+
+QLineEdit:focus,
+QSpinBox:focus,
+QDoubleSpinBox:focus,
+QComboBox:focus {
+    border: 1px solid #347D64;
+}
+
+QCheckBox {
+    color: #64786B;
+}
+
+/* 普通按钮 */
+
+QPushButton {
+    background-color: #286B53;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 18px;
+    font-weight: bold;
+    min-height: 20px;
+}
+
+QPushButton:hover {
+    background-color: #35866A;
+}
+
+QPushButton:pressed {
+    background-color: #1D503E;
+}
+
+QPushButton:disabled {
+    background-color: #D5DDD7;
+    color: #8B9990;
+}
+
+QPushButton#secondaryButton {
+    background-color: transparent;
+    color: #286B53;
+    border: 1px solid #A8BDB0;
+}
+
+QPushButton#secondaryButton:hover {
+    background-color: #E2EDE5;
+}
+
+/* 左侧导航栏 */
+
+QWidget#sidebar {
+    background-color: #183E35;
+}
+
+QLabel#sidebarBrand {
+    color: #F5F0E3;
+    font-size: 28px;
+    font-weight: bold;
+    padding-left: 12px;
+}
+
+QLabel#sidebarSubtitle {
+    color: #A9C5B5;
+    font-size: 12px;
+    padding-left: 12px;
+}
+
+QLabel#sidebarCaption {
+    color: #82A595;
+    font-size: 11px;
+    padding-left: 12px;
+}
+
+QPushButton#navButton {
+    background-color: transparent;
+    color: #BCD1C5;
+    border: none;
+    text-align: left;
+    padding-left: 18px;
+    border-radius: 6px;
+    font-size: 15px;
+    font-weight: normal;
+}
+
+QPushButton#navButton:hover {
+    background-color: #285348;
+    color: #FFFFFF;
+}
+
+QPushButton#navButton:checked {
+    background-color: #36735E;
+    color: #FFFFFF;
+    font-weight: bold;
+}
+
+/* 顶部信息栏 */
+
+QFrame#header {
+    background-color: #FFFFFF;
+    border-bottom: 1px solid #DEE5DE;
+}
+
+QLabel#headerTitle {
+    color: #214E3F;
+    font-size: 19px;
+    font-weight: bold;
+}
+
+QLabel#userLabel {
+    color: #64786B;
+    font-size: 14px;
+}
+
+/* 页面标题 */
+
+QLabel#pageTitle {
+    color: #214E3F;
+    font-size: 28px;
+    font-weight: bold;
+}
+
+QLabel#pageSubtitle {
+    color: #75867C;
+    font-size: 14px;
+}
+
+QLabel#sectionTitle {
+    color: #34483F;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+/* 欢迎卡片 */
+
+QFrame#welcomeBanner {
+    background-color: #286B53;
+    border-radius: 12px;
+}
+
+QLabel#bannerTitle {
+    color: #F5F0E3;
+    font-size: 26px;
+    font-weight: bold;
+}
+
+QLabel#bannerText {
+    color: #D1E5D7;
+    font-size: 14px;
+}
+
+/* 首页卡片 */
+
+QFrame#dashboardCard {
+    background-color: #FFFFFF;
+    border: 1px solid #DEE5DE;
+    border-radius: 10px;
+}
+
+QLabel#cardTitle {
+    color: #214E3F;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+/* 表格：后续页面共用 */
+
+QTableWidget {
+    background-color: #FFFFFF;
+    alternate-background-color: #F6F8F4;
+    border: 1px solid #DCE4DC;
+    gridline-color: #E3E9E3;
+    selection-background-color: #DCEDE1;
+    selection-color: #214E3F;
+}
+
+QHeaderView::section {
+    background-color: #E8EEE8;
+    color: #34483F;
+    border: none;
+    padding: 10px;
+    font-weight: bold;
+}
+
+/* 状态栏 */
+
+QStatusBar {
+    background-color: #FFFFFF;
+    color: #75867C;
+    border-top: 1px solid #DEE5DE;
+    font-size: 12px;
+}
