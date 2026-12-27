@@ -34,6 +34,16 @@ public:
 
     CommandResult showBooks();
 
+    CommandResult searchBooks(
+        const std::string &field,
+        const std::string &value
+    );
+
+    CommandResult buyBook(
+        const std::string &isbn,
+        int quantity
+    );
+
     // 账户切换
     CommandResult switchUser(
         const std::string &userID,

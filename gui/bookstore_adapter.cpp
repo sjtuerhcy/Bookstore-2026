@@ -148,3 +148,41 @@ std::size_t BookstoreAdapter::sessionDepth() const {
 std::string BookstoreAdapter::selectedISBN() const {
     return bookstore_.getSelectedISBN();
 }
+
+CommandResult BookstoreAdapter::searchBooks(
+    const std::string &field,
+    const std::string &value
+) {
+    if (!validToken(value) ||
+        value.find('"') != std::string::npos) {
+        return {false, "", bookstore_.running()};
+    }
+
+    if (field == "ISBN") {
+        return execute("show -ISBN=" + value);
+    }
+
+    if (field == "name" ||
+        field == "author" ||
+        field == "keyword") {
+        return execute(
+            "show -" + field + "=\"" + value + "\""
+        );
+    }
+
+    return {false, "", bookstore_.running()};
+}
+
+CommandResult BookstoreAdapter::buyBook(
+    const std::string &isbn,
+    int quantity
+) {
+    if (!validToken(isbn) || quantity <= 0) {
+        return {false, "", bookstore_.running()};
+    }
+
+    return execute(
+        "buy " + isbn + " " +
+        std::to_string(quantity)
+    );
+}

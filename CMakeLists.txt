@@ -50,9 +50,11 @@ if(BUILD_GUI)
         gui/dialogs/login_dialog.cpp
         gui/dialogs/register_dialog.hpp
         gui/dialogs/register_dialog.cpp
-        gui/resources/resources.qrc
         gui/dialogs/switch_user_dialog.hpp
         gui/dialogs/switch_user_dialog.cpp
+        gui/pages/book_page.hpp
+        gui/pages/book_page.cpp
+        gui/resources/resources.qrc
     )
 
     set_target_properties(bookstore_gui PROPERTIES

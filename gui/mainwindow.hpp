@@ -11,6 +11,7 @@ class QPushButton;
 class QCloseEvent;
 class QWidget;
 class QLabel;
+class BookPage;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -45,6 +46,9 @@ private:
 
     QLabel *userLabel_;
     QLabel *sessionLabel_;
+    
+    BookPage *bookQueryPage_;
+    BookPage *bookPurchasePage_;
 
     void setupUi();
 

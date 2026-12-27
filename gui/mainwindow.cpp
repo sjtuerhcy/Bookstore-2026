@@ -2,6 +2,7 @@
 #include "mainwindow.hpp"
 #include "bookstore_adapter.hpp"
 #include "dialogs/switch_user_dialog.hpp"
+#include "pages/book_page.hpp"
 
 #include <QStringList>
 #include <QWidget>
@@ -139,12 +140,12 @@ void MainWindow::setupUi() {
     auto *systemTitle = new QLabel("书店管理工作台");
     systemTitle->setObjectName("headerTitle");
 
-    auto *userLabel = new QLabel(
+    userLabel_ = new QLabel(
         "当前账户：" + userID_ + "  |  " + privilegeText()
     );
 
-    userLabel->setObjectName("userLabel");
-    userLabel->setTextFormat(Qt::PlainText);
+    userLabel_->setObjectName("userLabel");
+    userLabel_->setTextFormat(Qt::PlainText);
 
     auto *logoutButton = new QPushButton("退出登录");
     logoutButton->setObjectName("secondaryButton");
@@ -186,15 +187,13 @@ void MainWindow::setupUi() {
 
     pages_->addWidget(createDashboard());
 
-    pages_->addWidget(createPlaceholder(
-        "图书查询",
-        "查询全部图书，支持 ISBN、书名、作者和关键词筛选。"
-    ));
+    bookQueryPage_ = new BookPage(adapter_, false);
 
-    pages_->addWidget(createPlaceholder(
-        "图书购买",
-        "选择图书、输入数量并完成购买。"
-    ));
+    bookPurchasePage_ = new BookPage(adapter_, true);
+
+    pages_->addWidget(bookQueryPage_);
+
+    pages_->addWidget(bookPurchasePage_);
 
     pages_->addWidget(createPlaceholder(
         "图书管理",
@@ -438,7 +437,6 @@ void MainWindow::switchPage(int index) {
             "权限不足",
             "当前账户没有访问该功能的权限。"
         );
-
         return;
     }
 
@@ -446,6 +444,15 @@ void MainWindow::switchPage(int index) {
 
     for (int i = 0; i < navButtons_.size(); ++i) {
         navButtons_[i]->setChecked(i == index);
+    }
+
+    // 每次进入图书页面时刷新真实数据
+    if (index == 1) {
+        bookQueryPage_->refresh();
+    }
+
+    if (index == 2) {
+        bookPurchasePage_->refresh();
     }
 
     statusBar()->showMessage(
