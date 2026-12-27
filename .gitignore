@@ -6,3 +6,14 @@ build/
 testcases/
 test_data/
 test_output/
+
+# Qt Creator local settings
+.qtcreator/
+*.user
+*.user.*
+*.autosave
+
+# GUI build output
+build-gui/
+
+build-cli/

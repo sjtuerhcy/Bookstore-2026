@@ -8,7 +8,52 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 
+# ============================
+# 1. Bookstore 主体逻辑
+# ============================
+
 file(GLOB SOURCES CONFIGURE_DEPENDS src/*.cpp)
 
-add_executable(code ${SOURCES} frontend/main.cpp)
-target_include_directories(code PRIVATE include)
+add_library(bookstore_core STATIC ${SOURCES})
+
+target_include_directories(bookstore_core
+    PUBLIC include
+)
+
+# ============================
+# 2. 原有命令行前端
+# ============================
+
+add_executable(code frontend/main.cpp)
+
+target_link_libraries(code
+    PRIVATE bookstore_core
+)
+
+# ============================
+# 3. Qt6 图形化前端
+# ============================
+
+option(BUILD_GUI "Build Qt GUI" OFF)
+
+if(BUILD_GUI)
+
+    find_package(Qt6 REQUIRED COMPONENTS Widgets)
+
+    add_executable(bookstore_gui
+        gui/main.cpp
+    )
+
+    set_target_properties(bookstore_gui PROPERTIES
+        AUTOMOC ON
+        AUTOUIC ON
+        AUTORCC ON
+    )
+
+    target_link_libraries(bookstore_gui
+        PRIVATE
+        bookstore_core
+        Qt6::Widgets
+    )
+
+endif()
