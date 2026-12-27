@@ -42,6 +42,8 @@ if(BUILD_GUI)
 
     add_executable(bookstore_gui
         gui/main.cpp
+        gui/bookstore_adapter.hpp
+        gui/bookstore_adapter.cpp
     )
 
     set_target_properties(bookstore_gui PROPERTIES
